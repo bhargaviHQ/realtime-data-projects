@@ -6,6 +6,8 @@
   "scripts": {
     "test": "node --test",
     "record": "node scripts/record.js",
-    "report": "node scripts/report.js"
+    "report": "node scripts/report.js",
+    "flink": "mvn -q -B -f flink/pom.xml compile exec:exec",
+    "compare-flink": "node scripts/compare-flink.js"
   }
 }
