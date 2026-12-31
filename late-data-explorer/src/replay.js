@@ -11,14 +11,17 @@ export function replay(events, { sizeMs, delayMs }) {
   const windows = new TumblingWindows({ sizeMs, delayMs });
   const dropped = new Map(); // window start -> late events
   const closed = [];
+  const isLate = []; // one entry per event, in arrival order
   for (const event of events) {
     const result = windows.add(event.eventMs);
+    isLate.push(result.late);
     if (result.late) dropped.set(result.startMs, (dropped.get(result.startMs) ?? 0) + 1);
     for (const window of result.closed) closed.push({ ...window, waitMs: event.publishedMs - window.endMs });
   }
   const droppedEvents = [...dropped.values()].reduce((a, b) => a + b, 0);
   return {
     events: events.length,
+    isLate,
     droppedEvents,
     droppedShare: events.length ? droppedEvents / events.length : NaN,
     closed: closed.map((w) => ({ ...w, dropped: dropped.get(w.startMs) ?? 0 })),
