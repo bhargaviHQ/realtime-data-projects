@@ -18,11 +18,12 @@ Wikimedia publishes every change to its wikis as server-sent events, with no acc
 
 ## Stage 2: the page
 
-- [ ] Replay the sample in the browser, with sliders for the window size and the delay
-- [ ] Draw each event at its event time and arrival time, with the watermark as a line
-- [ ] Show dropped events and wrong windows as the sliders move
-- [ ] Switch from the sample to the live stream
-- [ ] Publish it, and test it on a phone
+- [x] Replay the sample in the browser, with sliders for the window size and the delay
+- [x] Draw each event by arrival time and how late it was, with the wait as a line
+- [x] Show dropped events and wrong windows as the sliders move
+- [x] Switch from the sample to the live stream
+- [x] Publish it, and check it at phone size in CI
+- [ ] Try it on a real phone
 
 ## Stage 3: the parts that go wrong
 
