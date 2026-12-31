@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+.venv/
+__pycache__/
+.env
+CLAUDE.md
+# recordings made locally; the one in data/ is kept on purpose
+recordings/
