@@ -16,14 +16,21 @@ From a 5-minute sample of 13,108 changes, counted in 10-second windows:
 
 The full table is in [results/sample.md](results/sample.md). This is one short recording, so the numbers will differ at other hours.
 
+## Checked against Flink
+
+The same recording runs through Flink 1.20.6, using its own watermarks and windows. All 832 windows, over 24 settings, have the same counted and dropped events.
+
+That is with the watermark moved after every event. By default Flink moves it every 200 ms, which gives late events a little more time: with 10-second windows and no waiting it drops 893 events instead of 972. With a wait of 5 seconds the difference is one event. The table is in [results/flink.md](results/flink.md).
+
 ## Run it
 
-Needs Node 22 or newer, and nothing to install.
+Needs Node 22 or newer, and nothing to install. The Flink job also needs Java 17 or newer and Maven.
 
 ```bash
 npm test                                                          # tests
 npm run report                                                    # results from the sample
 npm run record -- --seconds 60 --out recordings/today.csv         # record the live stream
+npm run flink && npm run compare-flink                            # run Flink and compare
 python3 -m http.server                                            # the page, at http://localhost:8000
 ```
 
