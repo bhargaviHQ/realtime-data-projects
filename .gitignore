@@ -6,3 +6,4 @@ __pycache__/
 CLAUDE.md
 # recordings made locally; the one in data/ is kept on purpose
 recordings/
+_site/
