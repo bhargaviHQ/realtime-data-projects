@@ -1,0 +1,139 @@
+import { RecentEvents } from "../src/buffer.js";
+import { fromCsv } from "../src/recording.js";
+import { replay } from "../src/replay.js";
+import { lateness } from "../src/stats.js";
+import { sweep } from "../src/sweep.js";
+import { drawArrivals } from "./arrivals.js";
+import { clock, percent, seconds } from "./draw.js";
+import { connectLive } from "./live.js";
+import { drawMissing, missingShare } from "./missing.js";
+import { fromAddress, toAddress } from "./settings.js";
+import { drawTradeoff } from "./tradeoff.js";
+
+const KEEP_MS = 5 * 60_000; // live mode keeps as much as the sample holds
+const DELAYS_MS = Array.from({ length: 61 }, (_, i) => i * 1000);
+
+const $ = (id) => document.getElementById(id);
+const settings = fromAddress(location.search);
+let events = [];
+let sample;
+let live;
+
+function table(body, rows) {
+  body.replaceChildren(
+    ...rows.map((cells) => {
+      const row = document.createElement("tr");
+      for (const cell of cells) row.insertCell().textContent = cell;
+      return row;
+    }),
+  );
+}
+
+function draw() {
+  const sizeMs = settings.window * 1000;
+  const delayMs = settings.wait * 1000;
+  $("wait-value").textContent = `${settings.wait} s`;
+  $("window-value").textContent = `${settings.window} s`;
+
+  const result = replay(events, { sizeMs, delayMs });
+  const waits = sweep(events, { sizeMs, delaysMs: DELAYS_MS });
+  const count = result.closed.length;
+  $("dropped").textContent = percent(result.droppedShare, 2);
+  $("dropped-note").textContent = `${result.droppedEvents.toLocaleString("en")} of ${events.length.toLocaleString("en")}`;
+  $("wrong").textContent = count ? `${result.wrongWindows} of ${count}` : "-";
+  $("wrong-note").textContent = count ? `${result.stillOpen} still open at the end` : "no window has closed yet";
+  $("waited").textContent = seconds(result.medianWaitMs);
+
+  drawTradeoff($("tradeoff"), waits, delayMs);
+  drawArrivals($("arrivals-axes"), $("arrivals"), { events, behind: lateness(events), isLate: result.isLate, delayMs });
+  drawMissing($("missing"), result.closed);
+  table($("windows"), result.closed.map((w) => [clock(w.startMs), w.count, w.dropped, percent(missingShare(w), 2), seconds(w.waitMs)]));
+  table($("waits"), waits.map((r) => [
+    seconds(r.delayMs, 0),
+    percent(r.droppedShare, 2),
+    r.closedWindows ? `${r.wrongWindows} of ${r.closedWindows}` : "-",
+    seconds(r.medianWaitMs),
+  ]));
+}
+
+let waiting = false;
+function drawSoon() {
+  if (waiting) return;
+  waiting = true;
+  requestAnimationFrame(() => {
+    waiting = false;
+    draw();
+  });
+}
+
+function startLive() {
+  const recent = new RecentEvents(KEEP_MS);
+  let lost = false;
+  const close = connectLive({
+    onEvent: (event) => recent.add(event),
+    onStatus: (status) => (lost = status === "lost"),
+  });
+  const update = () => {
+    events = recent.list();
+    $("status").textContent = lost
+      ? "The connection to Wikimedia was lost. Trying again."
+      : events.length
+        ? "Live from Wikimedia. The page keeps the last 5 minutes, so the numbers settle as it fills."
+        : "Connecting to Wikimedia.";
+    draw();
+  };
+  update();
+  const timer = setInterval(update, 1000);
+  return () => {
+    clearInterval(timer);
+    close();
+  };
+}
+
+async function showSample() {
+  try {
+    sample ??= fetch("data/sample.csv").then((r) => {
+      if (!r.ok) throw new Error(`the server answered ${r.status}`);
+      return r.text();
+    }).then(fromCsv);
+    const loaded = await sample;
+    if (settings.source !== "sample") return; // switched to live while loading
+    events = loaded;
+    $("status").textContent = `Recorded on ${new Date(events[0].publishedMs).toISOString().slice(0, 10)}, starting at ${clock(events[0].publishedMs)} UTC.`;
+    draw();
+  } catch (error) {
+    sample = undefined;
+    $("status").textContent = `The sample could not be loaded: ${error.message}. Reload the page, or switch to live.`;
+  }
+}
+
+function useSource() {
+  live?.();
+  live = undefined;
+  if (settings.source === "live") live = startLive();
+  else showSample();
+}
+
+for (const name of ["wait", "window"]) {
+  $(name).value = settings[name];
+  $(name).addEventListener("input", (e) => {
+    settings[name] = Number(e.target.value);
+    drawSoon();
+  });
+}
+$("controls").elements.source.value = settings.source;
+$("controls").addEventListener("submit", (e) => e.preventDefault());
+$("controls").addEventListener("change", (e) => {
+  if (e.target.name === "source") {
+    settings.source = e.target.value;
+    useSource();
+  }
+  history.replaceState(null, "", toAddress(settings));
+});
+let width = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth !== width) drawSoon(); // phones also resize when the address bar hides
+  width = innerWidth;
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawSoon);
+useSource();
