@@ -4,7 +4,7 @@ Streaming data engineering projects. Each one asks a question about real-time pi
 
 | Project | Question | Status |
 |---|---|---|
-| [late-data-explorer](late-data-explorer/) | How long should a streaming count wait for late events? Measured on live Wikipedia edits. | In progress: engine and first results done, page next |
+| [late-data-explorer](late-data-explorer/) | How long should a streaming count wait for late events? Measured on live Wikipedia edits. | [Live page](https://bhargavihq.github.io/realtime-data-projects/late-data-explorer/). On a 5-minute sample, waiting 5 seconds drops 0.5% of events but leaves 24 of 30 windows wrong |
 | pipeline-crash-tests | Does "exactly once" hold when Kafka, Flink or the database is killed in the middle of a write? | Planned |
 | transit-accuracy | How wrong are live bus and train arrival times, by route and hour? | Planned |
 | streaming-sql | Can small models write correct windowed queries, checked by replaying recorded streams? | Planned |

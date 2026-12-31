@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fromAddress, toAddress } from "../page/settings.js";
+
+test("a link gives back the same settings", () => {
+  const settings = { window: 30, wait: 12, source: "live" };
+  assert.deepEqual(fromAddress(toAddress(settings)), settings);
+});
+
+test("missing and impossible values fall back to usable ones", () => {
+  assert.deepEqual(fromAddress(""), { window: 10, wait: 5, source: "sample" });
+  assert.deepEqual(fromAddress("?window=7&wait=-3&source=x"), { window: 5, wait: 0, source: "sample" });
+  assert.deepEqual(fromAddress("?window=999&wait=abc"), { window: 60, wait: 5, source: "sample" });
+});

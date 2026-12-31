@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Late data explorer</title>
+<meta name="description" content="How long should a streaming count wait for late events? Try it on real Wikipedia edits.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page/style.css">
+<script type="module" src="page/app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>How long should a streaming count wait for late events?</h1>
+    <p>This page counts Wikipedia changes in fixed windows of time. Some changes arrive late. If a window has already closed, they are dropped and its count is wrong. Waiting longer fixes the count, but the result comes later. Move the sliders to see the trade.</p>
+  </header>
+
+  <form id="controls">
+    <fieldset>
+      <legend>Data</legend>
+      <label><input type="radio" name="source" value="sample"> 5-minute sample</label>
+      <label><input type="radio" name="source" value="live"> Live</label>
+    </fieldset>
+    <label class="slider">Wait for late events <output id="wait-value"></output>
+      <input type="range" id="wait" min="0" max="60" step="1"></label>
+    <label class="slider">Window length <output id="window-value"></output>
+      <input type="range" id="window" min="5" max="60" step="5"></label>
+  </form>
+  <p id="status" role="status">Loading the sample.</p>
+
+  <dl id="tiles">
+    <div><dt>Events dropped</dt><dd id="dropped">-</dd><dd class="note" id="dropped-note"></dd></div>
+    <div><dt>Windows with a wrong count</dt><dd id="wrong">-</dd><dd class="note" id="wrong-note"></dd></div>
+    <div><dt>Typical time to a result</dt><dd id="waited">-</dd><dd class="note">after the window ends</dd></div>
+  </dl>
+
+  <section>
+    <h2>What each second of waiting buys</h2>
+    <p class="legend"><span><i class="line-key" style="background: var(--wrong)"></i>Windows wrong</span><span><i class="line-key" style="background: var(--dropped)"></i>Events dropped</span></p>
+    <div class="plot"><svg id="tradeoff" role="img" tabindex="0" aria-label="Share of windows wrong and events dropped for each wait from 0 to 60 seconds. Use the arrow keys to read values."></svg></div>
+  </section>
+
+  <section>
+    <h2>How late each event was</h2>
+    <p class="legend"><span><i class="dot-key" style="background: var(--kept)"></i>Counted</span><span><i class="dot-key" style="background: var(--dropped)"></i>Dropped</span></p>
+    <div class="plot"><svg id="arrivals-axes" aria-hidden="true"></svg><canvas id="arrivals" role="img" aria-label="Each event by the time it was published and how many seconds it was behind the newest event."></canvas></div>
+    <p class="note">Events below the dashed line are never dropped. Events above it are dropped only if their window has already closed.</p>
+  </section>
+
+  <section>
+    <h2>What each window is missing</h2>
+    <div class="plot"><svg id="missing" role="img" tabindex="0" aria-label="Share of events missing from each closed window. Use the arrow keys to read values."></svg></div>
+    <details>
+      <summary>Show the windows as a table</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Window start (UTC)</th><th>Counted</th><th>Dropped</th><th>Missing</th><th>Time to result</th></tr></thead>
+        <tbody id="windows"></tbody>
+      </table></div>
+    </details>
+    <details>
+      <summary>Show the waits as a table</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Wait</th><th>Events dropped</th><th>Windows wrong</th><th>Time to result</th></tr></thead>
+        <tbody id="waits"></tbody>
+      </table></div>
+    </details>
+  </section>
+
+  <footer>
+    <h2>How it works</h2>
+    <p>A window closes when the newest event time seen, minus the wait, reaches the end of the window. This limit is called a watermark, and Flink's watermarks follow the same rule. Event times are whole seconds. The time to a result leaves out the network between Wikimedia and you.</p>
+    <p>The data is Wikimedia's public <a href="https://stream.wikimedia.org/?doc">recentchange stream</a>. This page does not keep usernames, page titles or comments. <a href="https://github.com/bhargaviHQ/realtime-data-projects/tree/main/late-data-explorer">Code and results</a></p>
+  </footer>
+</main>
+</body>
+</html>
