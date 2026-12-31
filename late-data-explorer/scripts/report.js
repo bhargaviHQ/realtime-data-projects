@@ -3,8 +3,8 @@
 //   node scripts/report.js --check   # fail if the file is out of date
 import { readFileSync, writeFileSync } from "node:fs";
 import { fromCsv } from "../src/recording.js";
-import { replay } from "../src/replay.js";
 import { lateness, percentile } from "../src/stats.js";
+import { sweep } from "../src/sweep.js";
 
 const OUT = new URL("../results/sample.md", import.meta.url);
 const events = fromCsv(readFileSync(new URL("../data/sample.csv", import.meta.url), "utf8"));
@@ -15,6 +15,9 @@ const SIZE_MS = 10_000;
 const behind = lateness(events);
 const first = events[0].publishedMs;
 const last = events.at(-1).publishedMs;
+
+const everySecond = Array.from({ length: 61 }, (_, i) => i * 1000);
+const longestWrong = sweep(events, { sizeMs: SIZE_MS, delaysMs: everySecond }).findLast((r) => r.wrongWindows > 0).delayMs;
 
 const lines = [
   "# Results on the sample recording",
@@ -37,10 +40,12 @@ const lines = [
   "",
   "| Delay (s) | Events dropped | Wrong windows | Median wait (s) |",
   "|---|---|---|---|",
-  ...[0, 1, 2, 5, 10, 20, 30, 60].map((delay) => {
-    const r = replay(events, { sizeMs: SIZE_MS, delayMs: delay * 1000 });
-    return `| ${delay} | ${r.droppedEvents} (${percent(r.droppedShare)}) | ${r.wrongWindows} of ${r.closed.length} | ${seconds(r.medianWaitMs)} |`;
-  }),
+  ...sweep(events, { sizeMs: SIZE_MS, delaysMs: [0, 1, 2, 5, 10, 20, 30, 60].map((s) => s * 1000) }).map(
+    (r) =>
+      `| ${r.delayMs / 1000} | ${r.droppedEvents} (${percent(r.droppedShare)}) | ${r.wrongWindows} of ${r.closedWindows} | ${seconds(r.medianWaitMs)} |`,
+  ),
+  "",
+  `The longest wait that still left a wrong window, in steps of one second up to 60: ${longestWrong / 1000} s.`,
   "",
 ];
 const text = lines.join("\n");
