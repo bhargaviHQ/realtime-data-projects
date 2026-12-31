@@ -3,7 +3,8 @@
 // The watermark is the newest event time seen so far minus a delay. A window closes once the
 // watermark reaches its end, and an event for a closed window is late and gets dropped. These are
 // the rules of Flink's bounded-out-of-orderness watermarks with tumbling windows, except that Flink
-// moves the watermark every 200 ms by default and this moves it after every event.
+// moves the watermark every 200 ms by default and this moves it after every event. results/flink.md
+// compares the two.
 
 export class TumblingWindows {
   constructor({ sizeMs, delayMs }) {

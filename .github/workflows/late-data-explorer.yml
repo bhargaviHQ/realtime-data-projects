@@ -37,3 +37,5 @@ jobs:
         run: npm test
       - name: Check that the results match the recording
         run: npm run report -- --check
+      - name: Compare every window with the saved Flink results
+        run: npm run compare-flink -- --check
