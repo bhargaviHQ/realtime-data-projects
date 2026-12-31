@@ -69,7 +69,7 @@
 
   <footer>
     <h2>How it works</h2>
-    <p>A window closes when the newest event time seen, minus the wait, reaches the end of the window. This limit is called a watermark, and Flink's watermarks follow the same rule. Event times are whole seconds. The time to a result leaves out the network between Wikimedia and you.</p>
+    <p>A window closes when the newest event time seen, minus the wait, reaches the end of the window. This limit is called a watermark. Apache Flink gives <a href="https://github.com/bhargaviHQ/realtime-data-projects/blob/main/late-data-explorer/results/flink.md">the same counts</a> on this sample when its watermark moves after every event. Event times are whole seconds. The time to a result leaves out the network between Wikimedia and you.</p>
     <p>The data is Wikimedia's public <a href="https://stream.wikimedia.org/?doc">recentchange stream</a>. This page does not keep usernames, page titles or comments. <a href="https://github.com/bhargaviHQ/realtime-data-projects/tree/main/late-data-explorer">Code and results</a></p>
   </footer>
 </main>
