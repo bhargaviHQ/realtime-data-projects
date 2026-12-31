@@ -1,0 +1,28 @@
+# Results on the sample recording
+
+Written by `npm run report`; do not edit by hand.
+
+13108 events over 299.5 seconds, starting 2026-12-31T17:39:36.085Z.
+
+## How late events are
+
+Seconds behind the newest event time seen so far.
+
+| Events | Median | 90% | 99% | 99.9% | Largest |
+|---|---|---|---|---|---|
+| 13108 | 0.0 | 2.0 | 6.0 | 18.0 | 44.0 |
+
+## What each delay costs, with 10-second windows
+
+A window is wrong if at least one of its events was dropped. The wait is the time from the end of a window to its result.
+
+| Delay (s) | Events dropped | Wrong windows | Median wait (s) |
+|---|---|---|---|
+| 0 | 972 (7.42%) | 30 of 30 | 0.4 |
+| 1 | 368 (2.81%) | 30 of 30 | 1.3 |
+| 2 | 203 (1.55%) | 30 of 30 | 2.3 |
+| 5 | 65 (0.50%) | 24 of 30 | 5.4 |
+| 10 | 26 (0.20%) | 16 of 29 | 10.4 |
+| 20 | 4 (0.03%) | 4 of 28 | 20.4 |
+| 30 | 1 (0.01%) | 1 of 27 | 30.4 |
+| 60 | 0 (0.00%) | 0 of 24 | 60.4 |
