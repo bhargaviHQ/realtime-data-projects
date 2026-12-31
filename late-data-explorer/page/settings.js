@@ -1,0 +1,21 @@
+// The settings live in the address, so a link opens the same view.
+
+const LIMITS = { window: { min: 5, max: 60, step: 5, start: 10 }, wait: { min: 0, max: 60, step: 1, start: 5 } };
+
+function read(params, name) {
+  const { min, max, step, start } = LIMITS[name];
+  const value = Number(params.get(name) ?? start);
+  if (!Number.isFinite(value)) return start;
+  return Math.min(max, Math.max(min, Math.round(value / step) * step));
+}
+
+export function fromAddress(search) {
+  const params = new URLSearchParams(search);
+  return {
+    window: read(params, "window"),
+    wait: read(params, "wait"),
+    source: params.get("source") === "live" ? "live" : "sample",
+  };
+}
+
+export const toAddress = (settings) => `?${new URLSearchParams(settings)}`;
