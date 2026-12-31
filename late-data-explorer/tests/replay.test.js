@@ -30,3 +30,7 @@ test("every event is counted, dropped or still in an open window", () => {
     assert.equal(r.stillOpen === 0, counted + r.droppedEvents === events.length);
   }
 });
+
+test("says which events were dropped, in arrival order", () => {
+  assert.deepEqual(replay(events, { sizeMs: 10, delayMs: 0 }).isLate, [false, false, true, false]);
+});

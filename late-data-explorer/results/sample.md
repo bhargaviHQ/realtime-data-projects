@@ -26,3 +26,5 @@ A window is wrong if at least one of its events was dropped. The wait is the tim
 | 20 | 4 (0.03%) | 4 of 28 | 20.4 |
 | 30 | 1 (0.01%) | 1 of 27 | 30.4 |
 | 60 | 0 (0.00%) | 0 of 24 | 60.4 |
+
+The longest wait that still left a wrong window, in steps of one second up to 60: 40 s.

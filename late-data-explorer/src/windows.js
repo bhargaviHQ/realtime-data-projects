@@ -21,7 +21,9 @@ export class TumblingWindows {
     const late = startMs + this.sizeMs <= this.watermarkMs;
     if (!late) this.open.set(startMs, (this.open.get(startMs) ?? 0) + 1);
 
-    this.watermarkMs = Math.max(this.watermarkMs, eventMs - this.delayMs);
+    const watermarkMs = eventMs - this.delayMs;
+    if (watermarkMs <= this.watermarkMs) return { startMs, late, closed: [] }; // nothing can close
+    this.watermarkMs = watermarkMs;
     const closed = [...this.open]
       .filter(([start]) => start + this.sizeMs <= this.watermarkMs)
       .sort(([a], [b]) => a - b)
