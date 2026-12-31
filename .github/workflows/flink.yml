@@ -1,0 +1,40 @@
+name: Flink comparison
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "late-data-explorer/flink/**"
+      - "late-data-explorer/data/**"
+      - "late-data-explorer/results/flink.csv"
+      - ".github/workflows/flink.yml"
+  pull_request:
+    paths:
+      - "late-data-explorer/flink/**"
+      - "late-data-explorer/data/**"
+      - "late-data-explorer/results/flink.csv"
+      - ".github/workflows/flink.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flink:
+    name: Run Flink again and compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: late-data-explorer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: late-data-explorer/flink/pom.xml
+      - run: npm run flink
+      - name: Flink still gives the saved results
+        run: git diff --exit-code --stat results/flink.csv
