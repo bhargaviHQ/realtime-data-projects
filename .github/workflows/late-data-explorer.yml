@@ -1,0 +1,39 @@
+name: late-data-explorer tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "late-data-explorer/**"
+      - ".github/workflows/late-data-explorer.yml"
+  pull_request:
+    paths:
+      - "late-data-explorer/**"
+      - ".github/workflows/late-data-explorer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: late-data-explorer
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run tests
+        run: npm test
+      - name: Check that the results match the recording
+        run: npm run report -- --check
