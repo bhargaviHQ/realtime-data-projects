@@ -1,0 +1,140 @@
+package latedata;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TreeMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.apache.flink.api.common.eventtime.BoundedOutOfOrdernessWatermarks;
+import org.apache.flink.api.common.eventtime.WatermarkGenerator;
+import org.apache.flink.api.common.eventtime.WatermarkOutput;
+import org.apache.flink.api.common.eventtime.WatermarkStrategy;
+import org.apache.flink.api.common.typeinfo.Types;
+import org.apache.flink.api.java.tuple.Tuple2;
+import org.apache.flink.api.java.tuple.Tuple3;
+import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
+import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
+import org.apache.flink.streaming.api.functions.windowing.ProcessAllWindowFunction;
+import org.apache.flink.streaming.api.windowing.assigners.TumblingEventTimeWindows;
+import org.apache.flink.streaming.api.windowing.windows.TimeWindow;
+import org.apache.flink.util.CloseableIterator;
+import org.apache.flink.util.Collector;
+import org.apache.flink.util.OutputTag;
+
+/**
+ * Counts a recording in Flink's own event time windows, once per setting, and writes what each window
+ * counted and dropped.
+ *
+ * <p>Flink normally moves the watermark on a timer. A replay runs much faster than the recording, so a
+ * timer would hardly fire. Each event therefore carries a flag that says whether the watermark moves
+ * after it: after every event, or where 200 ms passed in the recording. The watermark itself comes from
+ * Flink's BoundedOutOfOrdernessWatermarks.
+ */
+public class FlinkWindows {
+  private static final long TIMER_MS = 200; // Flink's default pipeline.auto-watermark-interval
+  private static final int AT_ONCE = 3; // settings run side by side
+  private static final int[] SIZES_S = {5, 10, 30};
+  private static final int[] DELAYS_S = {0, 1, 2, 5, 10, 20, 30, 60};
+  private static final OutputTag<Tuple2<Long, Boolean>> LATE =
+      new OutputTag<>("late", Types.TUPLE(Types.LONG, Types.BOOLEAN)) {};
+
+  public static void main(String[] args) throws Exception {
+    List<String> lines = Files.readAllLines(Path.of(args[0]));
+    List<String> out = new ArrayList<>();
+    out.add("watermark,window_s,wait_s,start_ms,counted,dropped");
+    ExecutorService pool = Executors.newFixedThreadPool(AT_ONCE);
+    try {
+      List<Future<List<String>>> runs = new ArrayList<>();
+      for (String mode : List.of("event", "timer")) {
+        List<Tuple2<Long, Boolean>> events = read(lines.subList(1, lines.size()), mode.equals("event"));
+        for (int size : SIZES_S) {
+          for (int delay : DELAYS_S) {
+            runs.add(pool.submit(() -> {
+              List<String> rows = new ArrayList<>();
+              run(events, size, delay).forEach((start, n) ->
+                  rows.add(String.join(",", mode, "" + size, "" + delay, "" + start, "" + n[0], "" + n[1])));
+              return rows;
+            }));
+          }
+        }
+      }
+      for (Future<List<String>> run : runs) out.addAll(run.get());
+    } finally {
+      pool.shutdownNow();
+    }
+    Files.writeString(Path.of(args[1]), String.join("\n", out) + "\n");
+    System.out.println(out.size() - 1 + " windows written to " + Path.of(args[1]).getFileName());
+  }
+
+  /** Event time, and whether the watermark moves between this event and the next. */
+  private static List<Tuple2<Long, Boolean>> read(List<String> lines, boolean everyEvent) {
+    List<Tuple2<Long, Boolean>> events = new ArrayList<>();
+    for (int i = 0; i < lines.size(); i++) {
+      long published = published(lines.get(i));
+      long next = i + 1 < lines.size() ? published(lines.get(i + 1)) : published;
+      boolean moves = everyEvent || next / TIMER_MS > published / TIMER_MS;
+      events.add(Tuple2.of(Long.parseLong(lines.get(i).split(",")[0]), moves));
+    }
+    return events;
+  }
+
+  private static long published(String line) {
+    return Long.parseLong(line.split(",")[1]);
+  }
+
+  /** Window start to {counted, dropped}. */
+  private static TreeMap<Long, long[]> run(List<Tuple2<Long, Boolean>> events, int sizeS, int delayS)
+      throws Exception {
+    StreamExecutionEnvironment env = StreamExecutionEnvironment.createLocalEnvironment(1);
+    SingleOutputStreamOperator<Tuple3<Long, Long, Boolean>> counts =
+        env.fromData(events, Types.TUPLE(Types.LONG, Types.BOOLEAN))
+            .assignTimestampsAndWatermarks(
+                WatermarkStrategy.<Tuple2<Long, Boolean>>forGenerator(c -> new MoveWhenTold(delayS))
+                    .withTimestampAssigner((event, before) -> event.f0))
+            .windowAll(TumblingEventTimeWindows.of(Duration.ofSeconds(sizeS)))
+            .sideOutputLateData(LATE)
+            .process(new Count());
+    long sizeMs = sizeS * 1000L;
+    var late = counts.getSideOutput(LATE)
+        .map(e -> Tuple3.of(e.f0 - e.f0 % sizeMs, 1L, true))
+        .returns(Types.TUPLE(Types.LONG, Types.LONG, Types.BOOLEAN));
+
+    TreeMap<Long, long[]> windows = new TreeMap<>();
+    try (CloseableIterator<Tuple3<Long, Long, Boolean>> rows = counts.union(late).executeAndCollect()) {
+      rows.forEachRemaining(r -> windows.computeIfAbsent(r.f0, s -> new long[2])[r.f2 ? 1 : 0] += r.f1);
+    }
+    return windows;
+  }
+
+  private static class Count
+      extends ProcessAllWindowFunction<Tuple2<Long, Boolean>, Tuple3<Long, Long, Boolean>, TimeWindow> {
+    @Override
+    public void process(Context context, Iterable<Tuple2<Long, Boolean>> events,
+        Collector<Tuple3<Long, Long, Boolean>> out) {
+      long n = 0;
+      for (var ignored : events) n++;
+      out.collect(Tuple3.of(context.window().getStart(), n, false));
+    }
+  }
+
+  private static class MoveWhenTold implements WatermarkGenerator<Tuple2<Long, Boolean>> {
+    private final BoundedOutOfOrdernessWatermarks<Tuple2<Long, Boolean>> flink;
+
+    MoveWhenTold(int delayS) {
+      flink = new BoundedOutOfOrdernessWatermarks<>(Duration.ofSeconds(delayS));
+    }
+
+    @Override
+    public void onEvent(Tuple2<Long, Boolean> event, long eventMs, WatermarkOutput output) {
+      flink.onEvent(event, eventMs, output);
+      if (event.f1) flink.onPeriodicEmit(output);
+    }
+
+    @Override
+    public void onPeriodicEmit(WatermarkOutput output) {} // the real timer is not used, see above
+  }
+}
