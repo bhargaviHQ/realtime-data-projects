@@ -59,7 +59,7 @@ export function drawTradeoff(svg, rows, delayMs) {
       });
       return [at, `Wait ${row.delayMs / 1000} s`, [
         ...SERIES.map(({ key, label, colour }) => [percent(row[key], key === "droppedShare" ? 2 : 0), label, colour]),
-        [seconds(row.medianWaitMs), "until the result"],
+        [seconds(row.medianWaitMs), "until the first result"],
       ]];
     },
   });

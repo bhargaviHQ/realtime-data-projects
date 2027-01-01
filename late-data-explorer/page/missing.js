@@ -4,7 +4,7 @@ import { HEIGHT, MARGIN, clock, el, frame, percent, seconds, timeAxis } from "./
 import { linear, ticks } from "./scale.js";
 import { stepThrough } from "./tooltip.js";
 
-export const missingShare = (w) => w.dropped / (w.count + w.dropped);
+export const missingShare = (w) => w.dropped / (w.count + w.corrected + w.dropped);
 
 export function drawMissing(svg, windows) {
   const yTicks = ticks(100 * windows.reduce((max, w) => Math.max(max, missingShare(w)), 0));
@@ -49,8 +49,9 @@ export function drawMissing(svg, windows) {
       return [middle(w), `${clock(w.startMs)} to ${clock(w.endMs)}`, [
         [percent(missingShare(w)), "missing", "dropped"],
         [String(w.dropped), "dropped"],
-        [String(w.count), "counted"],
-        [seconds(w.waitMs), "until the result"],
+        [String(w.count), "in the first result"],
+        [String(w.corrected), "added by corrections"],
+        [seconds(w.waitMs), "until the first result"],
       ]];
     },
   });

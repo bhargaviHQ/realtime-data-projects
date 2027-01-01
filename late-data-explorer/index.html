@@ -13,7 +13,7 @@
 <main>
   <header>
     <h1>How long should a streaming count wait for late events?</h1>
-    <p>This page counts Wikipedia changes in fixed windows of time. Some changes arrive late. If a window has already closed, they are dropped and its count is wrong. Waiting longer fixes the count, but the result comes later. Move the sliders to see the trade.</p>
+    <p>This page counts Wikipedia changes in fixed windows of time. Some changes arrive late. If a window has already closed, they are dropped and its count is wrong. Waiting longer fixes the count, but the result comes later. The other way is to give a result early and correct it when late changes arrive. Move the sliders to compare.</p>
   </header>
 
   <form id="controls">
@@ -26,6 +26,8 @@
       <input type="range" id="wait" min="0" max="60" step="1"></label>
     <label class="slider">Window length <output id="window-value"></output>
       <input type="range" id="window" min="5" max="60" step="5"></label>
+    <label class="slider">Keep correcting for <output id="correct-value"></output>
+      <input type="range" id="correct" min="0" max="60" step="5"></label>
   </form>
   <p id="status" role="status">Loading the sample.</p>
 
@@ -33,6 +35,7 @@
     <div><dt>Events dropped</dt><dd id="dropped">-</dd><dd class="note" id="dropped-note"></dd></div>
     <div><dt>Windows with a wrong count</dt><dd id="wrong">-</dd><dd class="note" id="wrong-note"></dd></div>
     <div><dt>Typical time to a result</dt><dd id="waited">-</dd><dd class="note">after the window ends</dd></div>
+    <div><dt>Corrections sent</dt><dd id="corrections">-</dd><dd class="note" id="corrections-note"></dd></div>
   </dl>
 
   <section>
@@ -43,18 +46,18 @@
 
   <section>
     <h2>How late each event was</h2>
-    <p class="legend"><span><i class="dot-key" style="background: var(--kept)"></i>Counted</span><span><i class="dot-key" style="background: var(--dropped)"></i>Dropped</span></p>
+    <p class="legend"><span><i class="dot-key" style="background: var(--kept)"></i>Counted</span><span><i class="dot-key ring"></i>Counted as a correction</span><span><i class="dot-key" style="background: var(--dropped)"></i>Dropped</span></p>
     <div class="plot"><svg id="arrivals-axes" aria-hidden="true"></svg><canvas id="arrivals" role="img" aria-label="Each event by the time it was published and how many seconds it was behind the newest event."></canvas></div>
-    <p class="note">Events below the dashed line are never dropped. Events above it are dropped only if their window has already closed.</p>
+    <p class="note">Events below the dashed line are never dropped. Events above it are late only if their window has already closed. They are then counted as a correction if there is still time for one, and dropped if not.</p>
   </section>
 
   <section>
-    <h2>What each window is missing</h2>
+    <h2>What each window is missing in the end</h2>
     <div class="plot"><svg id="missing" role="img" tabindex="0" aria-label="Share of events missing from each closed window. Use the arrow keys to read values."></svg></div>
     <details>
       <summary>Show the windows as a table</summary>
       <div class="scroll"><table>
-        <thead><tr><th>Window start (UTC)</th><th>Counted</th><th>Dropped</th><th>Missing</th><th>Time to result</th></tr></thead>
+        <thead><tr><th>Window start (UTC)</th><th>First count</th><th>Corrections</th><th>Dropped</th><th>Missing</th><th>Time to result</th></tr></thead>
         <tbody id="windows"></tbody>
       </table></div>
     </details>
@@ -69,7 +72,7 @@
 
   <footer>
     <h2>How it works</h2>
-    <p>A window closes when the newest event time seen, minus the wait, reaches the end of the window. This limit is called a watermark. Apache Flink gives <a href="https://github.com/bhargaviHQ/realtime-data-projects/blob/main/late-data-explorer/results/flink.md">the same counts</a> on this sample when its watermark moves after every event. Event times are whole seconds. The time to a result leaves out the network between Wikimedia and you.</p>
+    <p>A window closes when the newest event time seen, minus the wait, reaches the end of the window. This limit is called a watermark. Apache Flink gives <a href="https://github.com/bhargaviHQ/realtime-data-projects/blob/main/late-data-explorer/results/flink.md">the same counts</a> on this sample when its watermark moves after every event. Flink calls the time for corrections allowed lateness. Event times are whole seconds. The time to a result leaves out the network between Wikimedia and you.</p>
     <p>The data is Wikimedia's public <a href="https://stream.wikimedia.org/?doc">recentchange stream</a>. This page does not keep usernames, page titles or comments. <a href="https://github.com/bhargaviHQ/realtime-data-projects/tree/main/late-data-explorer">Code and results</a></p>
   </footer>
 </main>
