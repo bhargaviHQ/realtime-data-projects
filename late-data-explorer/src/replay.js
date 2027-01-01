@@ -22,6 +22,14 @@ export function replay(events, { sizeMs, delayMs, allowedMs = 0 }) {
     if (result.late) dropped.set(result.startMs, (dropped.get(result.startMs) ?? 0) + 1);
     for (const window of result.closed) closed.push({ ...window, waitMs: event.publishedMs - window.endMs });
   }
+  // Windows that never gave a result because all their events were late. Windows from before the
+  // first event are left out: they were over before the recording began.
+  const firstStartMs = events.length ? Math.floor(events[0].eventMs / sizeMs) * sizeMs : 0;
+  const gaveResult = new Set([...closed.map((w) => w.startMs), ...windows.open.keys(), ...corrections.keys()]);
+  const lost = [...dropped]
+    .filter(([startMs]) => startMs >= firstStartMs && !gaveResult.has(startMs))
+    .sort(([a], [b]) => a - b)
+    .map(([startMs, count]) => ({ startMs, endMs: startMs + sizeMs, count: 0, corrected: 0, dropped: count, waitMs: NaN }));
   const droppedEvents = [...dropped.values()].reduce((a, b) => a + b, 0);
   return {
     events: events.length,
@@ -38,6 +46,7 @@ export function replay(events, { sizeMs, delayMs, allowedMs = 0 }) {
     })),
     correctedWindows: closed.filter((w) => corrections.has(w.startMs)).length,
     wrongWindows: closed.filter((w) => dropped.has(w.startMs)).length,
+    lost,
     stillOpen: windows.open.size,
     medianWaitMs: percentile(closed.map((w) => w.waitMs), 50),
   };
