@@ -27,8 +27,8 @@ await new Promise((ready) => server.once("listening", ready));
 const base = `http://127.0.0.1:${server.address().port}`;
 
 const events = fromCsv(readFileSync(new URL("../data/sample.csv", import.meta.url), "utf8"));
-const expected = (window, wait) => {
-  const r = replay(events, { sizeMs: window * 1000, delayMs: wait * 1000 });
+const expected = (window, wait, correct = 0) => {
+  const r = replay(events, { sizeMs: window * 1000, delayMs: wait * 1000, allowedMs: correct * 1000 });
   return [`${(100 * r.droppedShare).toFixed(2)}%`, `${r.wrongWindows} of ${r.closed.length}`];
 };
 
@@ -70,6 +70,12 @@ try {
     });
     await page.waitForFunction((text) => document.getElementById("dropped").textContent === text, expected(10, 5)[0]);
     assert.ok((await page.textContent(".tooltip")).includes(expected(10, 0)[0]), "an open tooltip follows the sliders");
+    await page.keyboard.press("Escape");
+    await page.locator("#correct").fill("10");
+    await page.waitForFunction((text) => document.getElementById("dropped").textContent === text, expected(10, 5, 10)[0]);
+    assert.deepEqual(await shown(page), expected(10, 5, 10));
+    assert.equal(await page.textContent("#corrections"), String(replay(events, { sizeMs: 10_000, delayMs: 5000, allowedMs: 10_000 }).corrections));
+
     if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 0, `${name}: the page is ${overflow}px too wide`);

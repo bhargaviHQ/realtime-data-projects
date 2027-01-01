@@ -32,22 +32,26 @@ function table(body, rows) {
 function draw() {
   const sizeMs = settings.window * 1000;
   const delayMs = settings.wait * 1000;
+  const allowedMs = settings.correct * 1000;
   $("wait-value").textContent = `${settings.wait} s`;
   $("window-value").textContent = `${settings.window} s`;
+  $("correct-value").textContent = `${settings.correct} s`;
 
-  const result = replay(events, { sizeMs, delayMs });
-  const waits = sweep(events, { sizeMs, delaysMs: DELAYS_MS });
+  const result = replay(events, { sizeMs, delayMs, allowedMs });
+  const waits = sweep(events, { sizeMs, delaysMs: DELAYS_MS, allowedMs });
   const count = result.closed.length;
   $("dropped").textContent = percent(result.droppedShare, 2);
   $("dropped-note").textContent = `${result.droppedEvents.toLocaleString("en")} of ${events.length.toLocaleString("en")}`;
   $("wrong").textContent = count ? `${result.wrongWindows} of ${count}` : "-";
   $("wrong-note").textContent = count ? `${result.stillOpen} still open at the end` : "no window has closed yet";
   $("waited").textContent = seconds(result.medianWaitMs);
+  $("corrections").textContent = settings.correct ? result.corrections.toLocaleString("en") : "Off";
+  $("corrections-note").textContent = settings.correct ? `to ${result.correctedWindows} of ${count} windows` : "late events are dropped";
 
   drawTradeoff($("tradeoff"), waits, delayMs);
-  drawArrivals($("arrivals-axes"), $("arrivals"), { events, behind: lateness(events), isLate: result.isLate, delayMs });
+  drawArrivals($("arrivals-axes"), $("arrivals"), { events, behind: lateness(events), isLate: result.isLate, isCorrection: result.isCorrection, delayMs });
   drawMissing($("missing"), result.closed);
-  table($("windows"), result.closed.map((w) => [clock(w.startMs), w.count, w.dropped, percent(missingShare(w), 2), seconds(w.waitMs)]));
+  table($("windows"), result.closed.map((w) => [clock(w.startMs), w.count, w.corrected, w.dropped, percent(missingShare(w), 2), seconds(w.waitMs)]));
   table($("waits"), waits.map((r) => [
     seconds(r.delayMs, 0),
     percent(r.droppedShare, 2),
@@ -114,7 +118,7 @@ function useSource() {
   else showSample();
 }
 
-for (const name of ["wait", "window"]) {
+for (const name of ["wait", "window", "correct"]) {
   $(name).value = settings[name];
   $(name).addEventListener("input", (e) => {
     settings[name] = Number(e.target.value);

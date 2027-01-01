@@ -1,6 +1,10 @@
 // The settings live in the address, so a link opens the same view.
 
-const LIMITS = { window: { min: 5, max: 60, step: 5, start: 10 }, wait: { min: 0, max: 60, step: 1, start: 5 } };
+const LIMITS = {
+  window: { min: 5, max: 60, step: 5, start: 10 },
+  wait: { min: 0, max: 60, step: 1, start: 5 },
+  correct: { min: 0, max: 60, step: 5, start: 0 },
+};
 
 function read(params, name) {
   const { min, max, step, start } = LIMITS[name];
@@ -14,6 +18,7 @@ export function fromAddress(search) {
   return {
     window: read(params, "window"),
     wait: read(params, "wait"),
+    correct: read(params, "correct"),
     source: params.get("source") === "live" ? "live" : "sample",
   };
 }

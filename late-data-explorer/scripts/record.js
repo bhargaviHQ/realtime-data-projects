@@ -8,6 +8,8 @@ import { toCsv } from "../src/recording.js";
 import { SseParser } from "../src/sse.js";
 
 const URL = "https://stream.wikimedia.org/v2/stream/recentchange";
+// Wikimedia asks automated clients to say what they are.
+const USER_AGENT = "realtime-data-projects recorder (https://github.com/bhargaviHQ/realtime-data-projects)";
 const { values } = parseArgs({
   options: { seconds: { type: "string", default: "60" }, out: { type: "string", default: "recordings/latest.csv" } },
 });
@@ -19,7 +21,7 @@ const events = [];
 let skipped = 0;
 let endedEarly = true;
 try {
-  const response = await fetch(URL, { headers: { accept: "text/event-stream" }, signal: stop });
+  const response = await fetch(URL, { headers: { accept: "text/event-stream", "user-agent": USER_AGENT }, signal: stop });
   if (!response.ok) throw new Error(`the stream answered ${response.status}`);
   const parser = new SseParser();
   for await (const text of response.body.pipeThrough(new TextDecoderStream())) {

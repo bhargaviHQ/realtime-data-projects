@@ -8,7 +8,7 @@ import { hideTooltip, showTooltip } from "./tooltip.js";
 let pointer = null; // the last position over the chart, to refill the tooltip after a redraw
 const REACH = 24; // how close the pointer has to be to a dot, in pixels
 
-export function drawArrivals(svg, canvas, { events, behind, isLate, delayMs }) {
+export function drawArrivals(svg, canvas, { events, behind, isLate, isCorrection, delayMs }) {
   const largest = behind.reduce((a, b) => Math.max(a, b), 0);
   const yTicks = ticks(Math.max(largest, delayMs) / 1000);
   const y = linear([0, yTicks.at(-1) * 1000], [HEIGHT - MARGIN.bottom, MARGIN.top]);
@@ -41,8 +41,15 @@ export function drawArrivals(svg, canvas, { events, behind, isLate, delayMs }) {
   };
   g.fillStyle = colour("kept");
   g.globalAlpha = 0.35;
-  events.forEach((_, i) => isLate[i] || dot(i, 2));
+  events.forEach((_, i) => isLate[i] || isCorrection[i] || dot(i, 2));
   g.globalAlpha = 1;
+  events.forEach((_, i) => {
+    if (!isCorrection[i]) return;
+    g.fillStyle = colour("kept");
+    dot(i, 4);
+    g.fillStyle = colour("surface");
+    dot(i, 2);
+  });
   events.forEach((_, i) => {
     if (!isLate[i]) return;
     g.fillStyle = colour("surface");
@@ -79,7 +86,7 @@ export function drawArrivals(svg, canvas, { events, behind, isLate, delayMs }) {
       [seconds(behind[best], 0), "behind the newest event"],
       [clock(event.eventMs), "happened"],
       [clock(event.publishedMs), "published"],
-      [isLate[best] ? "Dropped" : "Counted", "", isLate[best] ? "dropped" : "kept"],
+      [isLate[best] ? "Dropped" : isCorrection[best] ? "Counted as a correction" : "Counted", "", isLate[best] ? "dropped" : "kept"],
     ]);
   };
   canvas.onpointermove = point;
