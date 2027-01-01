@@ -16,9 +16,16 @@ From a 5-minute sample of 13,108 changes, counted in 10-second windows:
 
 The full table is in [results/sample.md](results/sample.md). This is one short recording, so the numbers will differ at other hours.
 
+## Correct it later instead
+
+A pipeline can also give a result early and correct it when late events arrive. On the same sample, with a first result after 5 seconds:
+
+- Accepting corrections for 60 seconds leaves no window wrong, and nobody waits a minute for the first result.
+- The price is extra results: 65 corrections, spread over 24 of 30 windows. Whatever reads the results has to replace a count it already has.
+
 ## Checked against Flink
 
-The same recording runs through Flink 1.20.6, using its own watermarks and windows. All 832 windows, over 24 settings, have the same counted and dropped events.
+The same recording runs through Flink 1.20.6, using its own watermarks and windows. All 1,204 windows, over 36 settings, have the same counted events, dropped events and number of results. Twelve of the settings use corrections, which Flink calls allowed lateness.
 
 That is with the watermark moved after every event. By default Flink moves it every 200 ms, which gives late events a little more time: with 10-second windows and no waiting it drops 893 events instead of 972. With a wait of 5 seconds the difference is one event. The table is in [results/flink.md](results/flink.md).
 
