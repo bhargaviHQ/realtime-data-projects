@@ -39,13 +39,15 @@ public class FlinkWindows {
   private static final int AT_ONCE = 3; // settings run side by side
   private static final int[] SIZES_S = {5, 10, 30};
   private static final int[] DELAYS_S = {0, 1, 2, 5, 10, 20, 30, 60};
+  private static final int[] CORRECTED_DELAYS_S = {0, 2, 5};
+  private static final int[] ALLOWED_S = {5, 10, 30, 60};
   private static final OutputTag<Tuple2<Long, Boolean>> LATE =
       new OutputTag<>("late", Types.TUPLE(Types.LONG, Types.BOOLEAN)) {};
 
   public static void main(String[] args) throws Exception {
     List<String> lines = Files.readAllLines(Path.of(args[0]));
     List<String> out = new ArrayList<>();
-    out.add("watermark,window_s,wait_s,start_ms,counted,dropped");
+    out.add("watermark,window_s,wait_s,allowed_s,start_ms,counted,dropped,results");
     ExecutorService pool = Executors.newFixedThreadPool(AT_ONCE);
     try {
       List<Future<List<String>>> runs = new ArrayList<>();
@@ -53,13 +55,14 @@ public class FlinkWindows {
         List<Tuple2<Long, Boolean>> events = read(lines.subList(1, lines.size()), mode.equals("event"));
         for (int size : SIZES_S) {
           for (int delay : DELAYS_S) {
-            runs.add(pool.submit(() -> {
-              List<String> rows = new ArrayList<>();
-              run(events, size, delay).forEach((start, n) ->
-                  rows.add(String.join(",", mode, "" + size, "" + delay, "" + start, "" + n[0], "" + n[1])));
-              return rows;
-            }));
+            runs.add(pool.submit(() -> rows(mode, events, size, delay, 0)));
           }
+        }
+      }
+      List<Tuple2<Long, Boolean>> events = read(lines.subList(1, lines.size()), true);
+      for (int delay : CORRECTED_DELAYS_S) {
+        for (int allowed : ALLOWED_S) {
+          runs.add(pool.submit(() -> rows("event", events, 10, delay, allowed)));
         }
       }
       for (Future<List<String>> run : runs) out.addAll(run.get());
@@ -86,9 +89,17 @@ public class FlinkWindows {
     return Long.parseLong(line.split(",")[1]);
   }
 
-  /** Window start to {counted, dropped}. */
-  private static TreeMap<Long, long[]> run(List<Tuple2<Long, Boolean>> events, int sizeS, int delayS)
-      throws Exception {
+  private static List<String> rows(
+      String mode, List<Tuple2<Long, Boolean>> events, int size, int delay, int allowed) throws Exception {
+    List<String> rows = new ArrayList<>();
+    run(events, size, delay, allowed).forEach((start, n) -> rows.add(String.join(",",
+        mode, "" + size, "" + delay, "" + allowed, "" + start, "" + n[0], "" + n[1], "" + n[2])));
+    return rows;
+  }
+
+  /** Window start to {counted in the end, dropped, results given}. */
+  private static TreeMap<Long, long[]> run(
+      List<Tuple2<Long, Boolean>> events, int sizeS, int delayS, int allowedS) throws Exception {
     StreamExecutionEnvironment env = StreamExecutionEnvironment.createLocalEnvironment(1);
     SingleOutputStreamOperator<Tuple3<Long, Long, Boolean>> counts =
         env.fromData(events, Types.TUPLE(Types.LONG, Types.BOOLEAN))
@@ -96,6 +107,7 @@ public class FlinkWindows {
                 WatermarkStrategy.<Tuple2<Long, Boolean>>forGenerator(c -> new MoveWhenTold(delayS))
                     .withTimestampAssigner((event, before) -> event.f0))
             .windowAll(TumblingEventTimeWindows.of(Duration.ofSeconds(sizeS)))
+            .allowedLateness(Duration.ofSeconds(allowedS))
             .sideOutputLateData(LATE)
             .process(new Count());
     long sizeMs = sizeS * 1000L;
@@ -105,7 +117,15 @@ public class FlinkWindows {
 
     TreeMap<Long, long[]> windows = new TreeMap<>();
     try (CloseableIterator<Tuple3<Long, Long, Boolean>> rows = counts.union(late).executeAndCollect()) {
-      rows.forEachRemaining(r -> windows.computeIfAbsent(r.f0, s -> new long[2])[r.f2 ? 1 : 0] += r.f1);
+      rows.forEachRemaining(r -> {
+        long[] n = windows.computeIfAbsent(r.f0, s -> new long[3]);
+        if (r.f2) {
+          n[1] += r.f1;
+        } else {
+          n[0] = Math.max(n[0], r.f1); // every result counts the whole window again
+          n[2]++;
+        }
+      });
     }
     return windows;
   }

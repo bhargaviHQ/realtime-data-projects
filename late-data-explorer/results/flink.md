@@ -2,7 +2,7 @@
 
 Written by `npm run compare-flink`; do not edit by hand. Flink 1.20.6, on the sample recording.
 
-With the watermark moved after every event, 832 of 832 windows have the same counted and dropped events here and in Flink, over 24 settings.
+With the watermark moved after every event, 1204 of 1204 windows have the same counted events, dropped events and number of results here and in Flink, over 36 settings.
 
 The last column is Flink with the watermark moved every 200 ms, its default. The timer follows the publishing times in the recording, so that the result is the same on every run.
 
@@ -32,3 +32,22 @@ The last column is Flink with the watermark moved every 200 ms, its default. The
 | 30 | 20 | 1 | 1 | 1 |
 | 30 | 30 | 1 | 1 | 1 |
 | 30 | 60 | 0 | 0 | 0 |
+
+## With corrections
+
+10-second windows that a late event may still correct for some time after they close (Flink's allowed lateness). A window gives one result when it closes and one more for each correction.
+
+| Wait (s) | Corrected for (s) | Dropped here | Dropped by Flink | Results here | Results from Flink |
+|---|---|---|---|---|---|
+| 0 | 5 | 65 | 65 | 938 | 938 |
+| 0 | 10 | 26 | 26 | 977 | 977 |
+| 0 | 30 | 1 | 1 | 1002 | 1002 |
+| 0 | 60 | 0 | 0 | 1003 | 1003 |
+| 2 | 5 | 39 | 39 | 195 | 195 |
+| 2 | 10 | 18 | 18 | 216 | 216 |
+| 2 | 30 | 1 | 1 | 233 | 233 |
+| 2 | 60 | 0 | 0 | 234 | 234 |
+| 5 | 5 | 26 | 26 | 70 | 70 |
+| 5 | 10 | 10 | 10 | 86 | 86 |
+| 5 | 30 | 1 | 1 | 95 | 95 |
+| 5 | 60 | 0 | 0 | 96 | 96 |
