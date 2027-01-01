@@ -28,6 +28,11 @@
       <input type="range" id="window" min="5" max="60" step="5"></label>
     <label class="slider">Keep correcting for <output id="correct-value"></output>
       <input type="range" id="correct" min="0" max="60" step="5"></label>
+    <fieldset>
+      <legend>Wrong clock</legend>
+      <label><input type="checkbox" id="future"> Add one event from an hour ahead</label>
+      <label><input type="checkbox" id="guard"> Set aside events over 10 s ahead</label>
+    </fieldset>
   </form>
   <p id="status" role="status">Loading the sample.</p>
 
@@ -68,6 +73,12 @@
         <tbody id="waits"></tbody>
       </table></div>
     </details>
+  </section>
+
+  <section>
+    <h2>One wrong clock is enough</h2>
+    <p>The watermark follows the newest event time. If one device has its clock an hour ahead, its event moves the watermark an hour, every open window closes, and the normal events that follow count as late. Waiting longer hardly helps. Add such an event above to see it, then set it aside.</p>
+    <p class="note">The event is added to the recorded sample only. In a real pipeline, keep the events you set aside, so that someone can look at them.</p>
   </section>
 
   <footer>

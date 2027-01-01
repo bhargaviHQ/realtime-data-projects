@@ -1,4 +1,5 @@
 import { RecentEvents } from "../src/buffer.js";
+import { addFutureEvent, setAsideFuture } from "../src/future.js";
 import { fromCsv } from "../src/recording.js";
 import { replay } from "../src/replay.js";
 import { lateness } from "../src/stats.js";
@@ -11,6 +12,8 @@ import { fromAddress, toAddress } from "./settings.js";
 import { drawTradeoff } from "./tradeoff.js";
 
 const KEEP_MS = 5 * 60_000; // live mode keeps as much as the sample holds
+const FUTURE_MS = 3_600_000;
+const MAX_AHEAD_MS = 10_000;
 const DELAYS_MS = Array.from({ length: 61 }, (_, i) => i * 1000);
 
 const $ = (id) => document.getElementById(id);
@@ -37,25 +40,38 @@ function draw() {
   $("window-value").textContent = `${settings.window} s`;
   $("correct-value").textContent = `${settings.correct} s`;
 
-  const result = replay(events, { sizeMs, delayMs, allowedMs });
-  const waits = sweep(events, { sizeMs, delaysMs: DELAYS_MS, allowedMs });
-  const count = result.closed.length;
+  const withFuture = settings.future === 1 && settings.source === "sample" && events.length > 0;
+  const arrived = withFuture ? addFutureEvent(events, FUTURE_MS) : events;
+  const { kept, setAside } = settings.guard ? setAsideFuture(arrived, MAX_AHEAD_MS) : { kept: arrived, setAside: [] };
+  const aside = setAside.length ? `, ${setAside.length} set aside` : "";
+
+  const result = replay(kept, { sizeMs, delayMs, allowedMs });
+  const waits = sweep(kept, { sizeMs, delaysMs: DELAYS_MS, allowedMs });
+  const lost = result.lost.length;
+  const count = result.closed.length + lost;
+  const windows = [...result.closed, ...result.lost].sort((a, b) => a.startMs - b.startMs);
   $("dropped").textContent = percent(result.droppedShare, 2);
-  $("dropped-note").textContent = `${result.droppedEvents.toLocaleString("en")} of ${events.length.toLocaleString("en")}`;
-  $("wrong").textContent = count ? `${result.wrongWindows} of ${count}` : "-";
-  $("wrong-note").textContent = count ? `${result.stillOpen} still open at the end` : "no window has closed yet";
+  $("dropped-note").textContent = `${result.droppedEvents.toLocaleString("en")} of ${kept.length.toLocaleString("en")}${aside}`;
+  $("wrong").textContent = count ? `${result.wrongWindows + lost} of ${count}` : "-";
+  $("wrong-note").textContent = lost ? `${lost} of them gave no result at all` : count ? `${result.stillOpen} still open at the end` : "no window has closed yet";
   $("waited").textContent = seconds(result.medianWaitMs);
   $("corrections").textContent = settings.correct ? result.corrections.toLocaleString("en") : "Off";
   $("corrections-note").textContent = settings.correct ? `to ${result.correctedWindows} of ${count} windows` : "late events are dropped";
 
   drawTradeoff($("tradeoff"), waits, delayMs);
-  drawArrivals($("arrivals-axes"), $("arrivals"), { events, behind: lateness(events), isLate: result.isLate, isCorrection: result.isCorrection, delayMs });
-  drawMissing($("missing"), result.closed);
-  table($("windows"), result.closed.map((w) => [clock(w.startMs), w.count, w.corrected, w.dropped, percent(missingShare(w), 2), seconds(w.waitMs)]));
+  drawArrivals($("arrivals-axes"), $("arrivals"), {
+    events: kept,
+    behind: lateness(kept),
+    isLate: result.isLate,
+    isCorrection: result.isCorrection,
+    delayMs,
+  });
+  drawMissing($("missing"), windows);
+  table($("windows"), windows.map((w) => [clock(w.startMs), w.count, w.corrected, w.dropped, percent(missingShare(w), 2), seconds(w.waitMs)]));
   table($("waits"), waits.map((r) => [
     seconds(r.delayMs, 0),
     percent(r.droppedShare, 2),
-    r.closedWindows ? `${r.wrongWindows} of ${r.closedWindows}` : "-",
+    r.closedWindows + r.lostWindows ? `${r.wrongWindows + r.lostWindows} of ${r.closedWindows + r.lostWindows}` : "-",
     seconds(r.medianWaitMs),
   ]));
 }
@@ -114,6 +130,7 @@ async function showSample() {
 function useSource() {
   live?.();
   live = undefined;
+  $("future").disabled = settings.source === "live";
   if (settings.source === "live") live = startLive();
   else showSample();
 }
@@ -122,6 +139,13 @@ for (const name of ["wait", "window", "correct"]) {
   $(name).value = settings[name];
   $(name).addEventListener("input", (e) => {
     settings[name] = Number(e.target.value);
+    drawSoon();
+  });
+}
+for (const name of ["future", "guard"]) {
+  $(name).checked = settings[name] === 1;
+  $(name).addEventListener("change", (e) => {
+    settings[name] = e.target.checked ? 1 : 0;
     drawSoon();
   });
 }
