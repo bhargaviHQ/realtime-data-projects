@@ -3,6 +3,7 @@
 //   node scripts/report.js --check   # fail if the file is out of date
 import { readFileSync, writeFileSync } from "node:fs";
 import { fromCsv } from "../src/recording.js";
+import { replay } from "../src/replay.js";
 import { lateness, percentile } from "../src/stats.js";
 import { sweep } from "../src/sweep.js";
 
@@ -46,6 +47,17 @@ const lines = [
   ),
   "",
   `The longest wait that still left a wrong window, in steps of one second up to 60: ${longestWrong / 1000} s.`,
+  "",
+  "## Correcting results instead of waiting",
+  "",
+  "Every window gives its first result after a wait of 5 seconds. Late events may then correct it for some time, and each one gives a new result.",
+  "",
+  "| Corrected for (s) | Events dropped | Windows wrong in the end | Windows corrected | Extra results |",
+  "|---|---|---|---|---|",
+  ...[0, 5, 10, 30, 60].map((allowed) => {
+    const r = replay(events, { sizeMs: SIZE_MS, delayMs: 5000, allowedMs: allowed * 1000 });
+    return `| ${allowed} | ${r.droppedEvents} | ${r.wrongWindows} of ${r.closed.length} | ${r.correctedWindows} | ${r.corrections} |`;
+  }),
   "",
 ];
 const text = lines.join("\n");

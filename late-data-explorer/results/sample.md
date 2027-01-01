@@ -28,3 +28,15 @@ A window is wrong if at least one of its events was dropped. The wait is the tim
 | 60 | 0 (0.00%) | 0 of 24 | 60.4 |
 
 The longest wait that still left a wrong window, in steps of one second up to 60: 40 s.
+
+## Correcting results instead of waiting
+
+Every window gives its first result after a wait of 5 seconds. Late events may then correct it for some time, and each one gives a new result.
+
+| Corrected for (s) | Events dropped | Windows wrong in the end | Windows corrected | Extra results |
+|---|---|---|---|---|
+| 0 | 65 | 24 of 30 | 0 | 0 |
+| 5 | 26 | 16 of 30 | 19 | 39 |
+| 10 | 10 | 8 of 30 | 23 | 55 |
+| 30 | 1 | 1 of 30 | 24 | 64 |
+| 60 | 0 | 0 of 30 | 24 | 65 |
