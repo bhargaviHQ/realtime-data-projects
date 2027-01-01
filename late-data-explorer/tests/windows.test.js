@@ -41,3 +41,27 @@ test("refuses sizes and delays that make no sense", () => {
   assert.throws(() => new TumblingWindows({ sizeMs: 0, delayMs: 0 }), RangeError);
   assert.throws(() => new TumblingWindows({ sizeMs: 10, delayMs: -1 }), RangeError);
 });
+
+test("a late event corrects a closed window while that is allowed", () => {
+  const windows = new TumblingWindows({ sizeMs: 10, delayMs: 0, allowedMs: 5 });
+  windows.add(1);
+  windows.add(14);
+  assert.deepEqual(windows.add(9).corrected, { startMs: 0, endMs: 10, count: 2 });
+  assert.deepEqual(windows.add(8).corrected, { startMs: 0, endMs: 10, count: 3 });
+  windows.add(15);
+  const last = windows.add(7);
+  assert.equal(last.corrected, null);
+  assert.equal(last.late, true);
+});
+
+test("an event in time does not correct anything", () => {
+  const windows = new TumblingWindows({ sizeMs: 10, delayMs: 0, allowedMs: 5 });
+  assert.equal(windows.add(8).corrected, null);
+  assert.equal(windows.add(2).corrected, null);
+});
+
+test("windows that can no longer be corrected are forgotten", () => {
+  const windows = new TumblingWindows({ sizeMs: 10, delayMs: 0, allowedMs: 5 });
+  for (let time = 0; time < 1000; time += 5) windows.add(time);
+  assert.ok(windows.kept.size <= 1);
+});
