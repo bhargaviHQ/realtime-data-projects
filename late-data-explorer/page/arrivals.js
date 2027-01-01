@@ -15,7 +15,7 @@ export function drawArrivals(svg, canvas, { events, behind, isLate, isCorrection
   const width = frame(svg, {
     y: (s) => y(s * 1000),
     yTicks,
-    yLabel: String,
+    yLabel: (s) => s.toLocaleString("en"),
     yTitle: "Seconds behind the newest event",
     xTitle: "Time published (UTC)",
   });
@@ -50,13 +50,11 @@ export function drawArrivals(svg, canvas, { events, behind, isLate, isCorrection
     g.fillStyle = colour("surface");
     dot(i, 2);
   });
-  events.forEach((_, i) => {
-    if (!isLate[i]) return;
-    g.fillStyle = colour("surface");
-    dot(i, 4.5);
-    g.fillStyle = colour("dropped");
-    dot(i, 3.5);
-  });
+  // All the rings first: a ring drawn later would erase the dots next to it.
+  for (const [name, radius] of [["surface", 4.5], ["dropped", 3.5]]) {
+    g.fillStyle = colour(name);
+    events.forEach((_, i) => isLate[i] && dot(i, radius));
+  }
 
   // The label goes on the canvas, last, so that no dot covers it.
   const label = `Wait: ${delayMs / 1000} s`;
@@ -86,6 +84,7 @@ export function drawArrivals(svg, canvas, { events, behind, isLate, isCorrection
       [seconds(behind[best], 0), "behind the newest event"],
       [clock(event.eventMs), "happened"],
       [clock(event.publishedMs), "published"],
+      ...(event.added ? [["Wrong clock", "added to the sample"]] : []),
       [isLate[best] ? "Dropped" : isCorrection[best] ? "Counted as a correction" : "Counted", "", isLate[best] ? "dropped" : "kept"],
     ]);
   };
