@@ -23,9 +23,17 @@ A pipeline can also give a result early and correct it when late events arrive. 
 - Accepting corrections for 60 seconds leaves no window wrong, and nobody waits a minute for the first result.
 - The price is extra results: 65 corrections, spread over 24 of 30 windows. Whatever reads the results has to replace a count it already has.
 
+## One wrong clock is enough
+
+The watermark follows the newest event time, so an event from a device whose clock is ahead moves it for good. Adding one event from an hour ahead to the middle of the sample, with a wait of 5 seconds:
+
+- 50.29% of events are dropped: nearly everything that comes after it. 14 of 31 windows give no result at all.
+- Waiting 60 seconds hardly helps. Flink drops the same events, 6,554 even with that wait.
+- Setting aside events more than 10 seconds ahead of their publishing time gives the normal results back. An event less than 10 seconds ahead still gets through, and does a little damage.
+
 ## Checked against Flink
 
-The same recording runs through Flink 1.20.6, using its own watermarks and windows. All 1,204 windows, over 36 settings, have the same counted events, dropped events and number of results. Twelve of the settings use corrections, which Flink calls allowed lateness.
+The same recording runs through Flink 1.20.6, using its own watermarks and windows. All 1,300 windows, over 39 settings, have the same counted events, dropped events and number of results. Twelve of the settings use corrections, which Flink calls allowed lateness, and three include an event from the future.
 
 That is with the watermark moved after every event. By default Flink moves it every 200 ms, which gives late events a little more time: with 10-second windows and no waiting it drops 893 events instead of 972. With a wait of 5 seconds the difference is one event. The table is in [results/flink.md](results/flink.md).
 
