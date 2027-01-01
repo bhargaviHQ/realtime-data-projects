@@ -34,6 +34,15 @@ npm run flink && npm run compare-flink                            # run Flink an
 python3 -m http.server                                            # the page, at http://localhost:8000
 ```
 
+## Recordings at other hours
+
+The [record workflow](../.github/workflows/record.yml) records 5 minutes every 4 hours until 8 January 2027, to see whether the first results hold at other times. The recordings are kept with each run for 90 days. To compare them:
+
+```bash
+gh run download --pattern "recording-*" --dir recordings          # all recordings so far
+npm run compare-hours recordings
+```
+
 ## How it works
 
 - `src/event.js` keeps two times per change: when it happened and when Wikimedia published it. Usernames, titles and comments are not kept.

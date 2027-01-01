@@ -1,0 +1,63 @@
+name: Record the stream
+
+# Records the Wikipedia stream for five minutes every four hours, to see whether the results of the
+# sample hold at other hours. Even and odd days use different hours, so the week covers twelve of
+# them. Recordings are kept as artifacts for 90 days; nothing is committed.
+
+on:
+  schedule:
+    - cron: "17 0/4 1-31/2 * *"
+    - cron: "17 2/4 2-30/2 * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long to record
+        default: "60"
+
+permissions:
+  contents: read
+
+env:
+  LAST_DAY: "2027-01-08" # UTC; scheduled runs after this day record nothing
+
+jobs:
+  record:
+    name: Record
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash # with pipefail, so that a recording cut short fails the run
+        working-directory: late-data-explorer
+    steps:
+      - name: Decide whether to record
+        id: plan
+        env:
+          SECONDS_ASKED: ${{ inputs.seconds }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$(date -u +%F)" > "$LAST_DAY" ]]; then
+            echo "The recordings ended on $LAST_DAY. This workflow can be removed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "seconds=${SECONDS_ASKED:-300}" >> "$GITHUB_OUTPUT"
+            echo "name=recording-$(date -u +%Y%m%dT%H%MZ)" >> "$GITHUB_OUTPUT"
+          fi
+        working-directory: .
+      - uses: actions/checkout@v4
+        if: steps.plan.outputs.seconds
+      - uses: actions/setup-node@v4
+        if: steps.plan.outputs.seconds
+        with:
+          node-version: "22"
+      - name: Record
+        if: steps.plan.outputs.seconds
+        env:
+          SECONDS_TO_RECORD: ${{ steps.plan.outputs.seconds }}
+          NAME: ${{ steps.plan.outputs.name }}
+        run: node scripts/record.js --seconds "$SECONDS_TO_RECORD" --out "recordings/$NAME.csv" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.plan.outputs.seconds }}
+        with:
+          name: ${{ steps.plan.outputs.name }}
+          path: late-data-explorer/recordings/*.csv
+          if-no-files-found: error
+          retention-days: 90
