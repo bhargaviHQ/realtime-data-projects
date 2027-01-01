@@ -42,6 +42,7 @@ legend, .slider { font-size: .875rem; color: var(--quiet); padding: 0; }
 fieldset label { margin-right: 12px; }
 .slider { flex: 1 1 200px; }
 .slider output { color: var(--ink); font-weight: 600; }
+#controls label:has(:disabled) { color: var(--quiet); }
 input { accent-color: var(--kept); }
 input[type=range] { display: block; width: 100%; height: 28px; margin: 0; }
 #status { margin: 12px 0; font-size: .875rem; color: var(--quiet); }
@@ -82,7 +83,7 @@ svg .column.active { opacity: .7; }
 .tooltip i { display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: middle; }
 
 @media (max-width: 480px) {
-  #controls { gap: 4px 20px; padding: 8px 0; }
+  #controls { position: static; gap: 4px 20px; padding: 8px 0; }
   .slider { flex-basis: 140px; }
 }
 

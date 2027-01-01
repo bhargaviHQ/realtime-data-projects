@@ -40,3 +40,18 @@ Every window gives its first result after a wait of 5 seconds. Late events may t
 | 10 | 10 | 8 of 30 | 23 | 55 |
 | 30 | 1 | 1 of 30 | 24 | 64 |
 | 60 | 0 | 0 of 30 | 24 | 65 |
+
+## One event from the future
+
+One more event is added in the middle of the sample, with a time ahead of its publishing time. The wait is 5 seconds. A window is lost if it gives no result at all.
+
+| Added event | Events dropped | Windows lost |
+|---|---|---|
+| none | 65 (0.50%) | 0 of 30 |
+| 10 seconds ahead | 235 (1.79%) | 0 of 30 |
+| 1 minute ahead | 2326 (17.74%) | 5 of 30 |
+| 10 minutes ahead | 6592 (50.29%) | 14 of 31 |
+| 1 hour ahead | 6592 (50.29%) | 14 of 31 |
+| 1 hour ahead, with events over 10 seconds ahead set aside | 65 (0.50%) | 0 of 30 |
+
+No event in the sample itself has a time after it was published.

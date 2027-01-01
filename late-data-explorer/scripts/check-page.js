@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { addFutureEvent } from "../src/future.js";
 import { fromCsv } from "../src/recording.js";
 import { replay } from "../src/replay.js";
 
@@ -75,6 +76,17 @@ try {
     await page.waitForFunction((text) => document.getElementById("dropped").textContent === text, expected(10, 5, 10)[0]);
     assert.deepEqual(await shown(page), expected(10, 5, 10));
     assert.equal(await page.textContent("#corrections"), String(replay(events, { sizeMs: 10_000, delayMs: 5000, allowedMs: 10_000 }).corrections));
+
+    await page.locator("#correct").fill("0");
+    await page.check("#future");
+    const bad = replay(addFutureEvent(events, 3_600_000), { sizeMs: 10_000, delayMs: 5000 });
+    await page.waitForFunction((text) => document.getElementById("dropped").textContent === text, `${(100 * bad.droppedShare).toFixed(2)}%`);
+    assert.equal(await page.textContent("#wrong"), `${bad.wrongWindows + bad.lost.length} of ${bad.closed.length + bad.lost.length}`);
+    if (shots) await page.screenshot({ path: join(shots, `${name}-future.png`), fullPage: true });
+    await page.check("#guard");
+    await page.waitForFunction((text) => document.getElementById("dropped").textContent === text, expected(10, 5)[0]);
+    assert.deepEqual(await shown(page), expected(10, 5), "the guard gives the normal results back");
+    assert.match(page.url(), /future=1&guard=1/);
 
     if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -2,6 +2,7 @@
 //   node scripts/report.js           # write the file
 //   node scripts/report.js --check   # fail if the file is out of date
 import { readFileSync, writeFileSync } from "node:fs";
+import { addFutureEvent, setAsideFuture } from "../src/future.js";
 import { fromCsv } from "../src/recording.js";
 import { replay } from "../src/replay.js";
 import { lateness, percentile } from "../src/stats.js";
@@ -60,6 +61,28 @@ const lines = [
   }),
   "",
 ];
+const furthestAhead = events.reduce((max, e) => Math.max(max, e.eventMs - e.publishedMs), -Infinity);
+const futureRow = (label, input) => {
+  const r = replay(input, { sizeMs: SIZE_MS, delayMs: 5000 });
+  return `| ${label} | ${r.droppedEvents} (${percent(r.droppedShare)}) | ${r.lost.length} of ${r.closed.length + r.lost.length} |`;
+};
+lines.push(
+  "## One event from the future",
+  "",
+  "One more event is added in the middle of the sample, with a time ahead of its publishing time. The wait is 5 seconds. A window is lost if it gives no result at all.",
+  "",
+  "| Added event | Events dropped | Windows lost |",
+  "|---|---|---|",
+  futureRow("none", events),
+  ...[[10, "10 seconds ahead"], [60, "1 minute ahead"], [600, "10 minutes ahead"], [3600, "1 hour ahead"]].map(([s, label]) =>
+    futureRow(label, addFutureEvent(events, s * 1000))),
+  futureRow("1 hour ahead, with events over 10 seconds ahead set aside", setAsideFuture(addFutureEvent(events, 3_600_000), 10_000).kept),
+  "",
+  furthestAhead <= 0
+    ? "No event in the sample itself has a time after it was published."
+    : `The furthest ahead any event in the sample itself is: ${seconds(furthestAhead)} s.`,
+  "",
+);
 const text = lines.join("\n");
 
 if (process.argv.includes("--check")) {

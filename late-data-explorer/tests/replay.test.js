@@ -43,3 +43,9 @@ test("corrections fix the count without a longer wait for the first result", () 
   assert.deepEqual(result.isCorrection, [false, false, true, false]);
   assert.deepEqual(result.closed[0], { startMs: 0, endMs: 10, count: 1, waitMs: 3, corrected: 1, dropped: 0 });
 });
+
+test("lists windows that gave no result, but not those from before the recording", () => {
+  const late = [[21, 22], [3, 23], [45, 46], [35, 47], [37, 48]].map(([eventMs, publishedMs]) => ({ eventMs, publishedMs }));
+  const { lost } = replay(late, { sizeMs: 10, delayMs: 0 });
+  assert.deepEqual(lost.map((w) => [w.startMs, w.dropped]), [[30, 2]]);
+});

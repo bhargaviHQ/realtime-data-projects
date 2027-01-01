@@ -29,8 +29,8 @@ Wikimedia publishes every change to its wikis as server-sent events, with no acc
 
 - [x] Allowed lateness: correct a window after it has closed, and count the corrections
 - [ ] One watermark per source partition, and what happens when a partition goes quiet
-- [ ] An event with a time in the future, which moves the watermark and makes everything after it late
-- [x] Compare the window results with Flink on the same recording: [all 1,204 windows match](results/flink.md)
+- [x] An event with a time in the future, which moves the watermark and makes everything after it late, and a guard against it
+- [x] Compare the window results with Flink on the same recording: [all 1,300 windows match](results/flink.md)
 
 ## Stage 4: findings
 
