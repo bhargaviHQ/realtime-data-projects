@@ -8,6 +8,7 @@
     "record": "node scripts/record.js",
     "report": "node scripts/report.js",
     "flink": "mvn -q -B -f flink/pom.xml compile exec:exec",
+    "compare-hours": "node scripts/compare-hours.js",
     "compare-flink": "node scripts/compare-flink.js"
   }
 }
