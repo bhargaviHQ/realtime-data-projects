@@ -41,6 +41,8 @@ public class FlinkWindows {
   private static final int[] DELAYS_S = {0, 1, 2, 5, 10, 20, 30, 60};
   private static final int[] CORRECTED_DELAYS_S = {0, 2, 5};
   private static final int[] ALLOWED_S = {5, 10, 30, 60};
+  private static final long FUTURE_MS = 3_600_000; // one event an hour ahead, as in src/future.js
+  private static final int[] FUTURE_DELAYS_S = {0, 5, 60};
   private static final OutputTag<Tuple2<Long, Boolean>> LATE =
       new OutputTag<>("late", Types.TUPLE(Types.LONG, Types.BOOLEAN)) {};
 
@@ -64,6 +66,13 @@ public class FlinkWindows {
         for (int allowed : ALLOWED_S) {
           runs.add(pool.submit(() -> rows("event", events, 10, delay, allowed)));
         }
+      }
+      List<Tuple2<Long, Boolean>> future = new ArrayList<>(events);
+      int middle = (lines.size() - 1) / 2;
+      long published = published(lines.get(1 + middle));
+      future.add(middle, Tuple2.of(published / 1000 * 1000 + FUTURE_MS, true));
+      for (int delay : FUTURE_DELAYS_S) {
+        runs.add(pool.submit(() -> rows("future", future, 10, delay, 0)));
       }
       for (Future<List<String>> run : runs) out.addAll(run.get());
     } finally {
