@@ -2,6 +2,7 @@ import { RecentEvents } from "../src/buffer.js";
 import { addFutureEvent, setAsideFuture } from "../src/future.js";
 import { fromCsv } from "../src/recording.js";
 import { replay } from "../src/replay.js";
+import { holdBack } from "../src/sources.js";
 import { lateness } from "../src/stats.js";
 import { sweep } from "../src/sweep.js";
 import { drawArrivals } from "./arrivals.js";
@@ -13,6 +14,9 @@ import { drawTradeoff } from "./tradeoff.js";
 
 const KEEP_MS = 5 * 60_000; // live mode keeps as much as the sample holds
 const FUTURE_MS = 3_600_000;
+const HELD_MS = 60_000;
+const WIKIDATA = 1; // its place in SOURCES
+const WATERMARKS = [{}, { perSource: true }, { perSource: true, idleMs: 10_000 }];
 const MAX_AHEAD_MS = 10_000;
 const DELAYS_MS = Array.from({ length: 61 }, (_, i) => i * 1000);
 
@@ -40,13 +44,17 @@ function draw() {
   $("window-value").textContent = `${settings.window} s`;
   $("correct-value").textContent = `${settings.correct} s`;
 
-  const withFuture = settings.future === 1 && settings.source === "sample" && events.length > 0;
-  const arrived = withFuture ? addFutureEvent(events, FUTURE_MS) : events;
+  let arrived = events;
+  if (settings.source === "sample" && events.length) {
+    if (settings.held) arrived = holdBack(arrived, WIKIDATA, HELD_MS);
+    if (settings.future) arrived = addFutureEvent(arrived, FUTURE_MS);
+  }
   const { kept, setAside } = settings.guard ? setAsideFuture(arrived, MAX_AHEAD_MS) : { kept: arrived, setAside: [] };
   const aside = setAside.length ? `, ${setAside.length} set aside` : "";
 
-  const result = replay(kept, { sizeMs, delayMs, allowedMs });
-  const waits = sweep(kept, { sizeMs, delaysMs: DELAYS_MS, allowedMs });
+  const options = { sizeMs, allowedMs, ...WATERMARKS[settings.sources] };
+  const result = replay(kept, { ...options, delayMs });
+  const waits = sweep(kept, { ...options, delaysMs: DELAYS_MS });
   const lost = result.lost.length;
   const count = result.closed.length + lost;
   const windows = [...result.closed, ...result.lost].sort((a, b) => a.startMs - b.startMs);
@@ -55,6 +63,7 @@ function draw() {
   $("wrong").textContent = count ? `${result.wrongWindows + lost} of ${count}` : "-";
   $("wrong-note").textContent = lost ? `${lost} of them gave no result at all` : count ? `${result.stillOpen} still open at the end` : "no window has closed yet";
   $("waited").textContent = seconds(result.medianWaitMs);
+  $("waited-note").textContent = count ? `after the window ends, ${seconds(result.longestWaitMs)} at most` : "after the window ends";
   $("corrections").textContent = settings.correct ? result.corrections.toLocaleString("en") : "Off";
   $("corrections-note").textContent = settings.correct ? `to ${result.correctedWindows} of ${count} windows` : "late events are dropped";
 
@@ -130,7 +139,7 @@ async function showSample() {
 function useSource() {
   live?.();
   live = undefined;
-  $("future").disabled = settings.source === "live";
+  for (const name of ["future", "held"]) $(name).disabled = settings.source === "live";
   if (settings.source === "live") live = startLive();
   else showSample();
 }
@@ -142,7 +151,12 @@ for (const name of ["wait", "window", "correct"]) {
     drawSoon();
   });
 }
-for (const name of ["future", "guard"]) {
+$("sources").value = settings.sources;
+$("sources").addEventListener("change", (e) => {
+  settings.sources = Number(e.target.value);
+  drawSoon();
+});
+for (const name of ["future", "guard", "held"]) {
   $(name).checked = settings[name] === 1;
   $(name).addEventListener("change", (e) => {
     settings[name] = e.target.checked ? 1 : 0;

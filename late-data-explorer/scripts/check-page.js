@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { addFutureEvent } from "../src/future.js";
 import { fromCsv } from "../src/recording.js";
+import { holdBack } from "../src/sources.js";
 import { replay } from "../src/replay.js";
 
 const site = fileURLToPath(new URL("../../_site", import.meta.url));
@@ -87,6 +88,14 @@ try {
     await page.waitForFunction((text) => document.getElementById("dropped").textContent === text, expected(10, 5)[0]);
     assert.deepEqual(await shown(page), expected(10, 5), "the guard gives the normal results back");
     assert.match(page.url(), /future=1&guard=1/);
+
+    await page.check("#held");
+    await page.selectOption("#sources", "2");
+    const quiet = replay(holdBack(events, 1, 60_000), { sizeMs: 10_000, delayMs: 5000, perSource: true, idleMs: 10_000 });
+    await page.waitForFunction((text) => document.getElementById("dropped").textContent === text, `${(100 * quiet.droppedShare).toFixed(2)}%`);
+    await page.selectOption("#sources", "1");
+    const slow = replay(holdBack(events, 1, 60_000), { sizeMs: 10_000, delayMs: 5000, perSource: true });
+    await page.waitForFunction((text) => document.getElementById("waited-note").textContent.includes(text), `${(slow.longestWaitMs / 1000).toFixed(1)} s`);
 
     if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
