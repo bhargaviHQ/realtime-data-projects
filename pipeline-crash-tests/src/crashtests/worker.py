@@ -13,12 +13,18 @@ import sys
 import time
 
 import psycopg
-from confluent_kafka import Consumer, TopicPartition
+from confluent_kafka import Consumer, KafkaError, KafkaException, TopicPartition
 
 from crashtests.designs import DESIGNS, HALF, READ, ROWS, ROWS_AND_POSITION, SAVE, TIMER
 from crashtests.services import KAFKA, POSTGRES
 
 TIMEOUT_S = 20
+# A Kafka that has just started answers with these until it has set up its store of positions.
+NOT_READY = {
+    KafkaError.NOT_COORDINATOR,
+    KafkaError.COORDINATOR_NOT_AVAILABLE,
+    KafkaError.COORDINATOR_LOAD_IN_PROGRESS,
+}
 
 
 class Worker:
@@ -40,7 +46,15 @@ class Worker:
             row = self.db.execute("select next_offset from positions where run = %s", [self.run]).fetchone()
             self.db.commit()
             return row[0] if row else 0
-        return max(0, self.consumer.committed([TopicPartition(self.run, 0)], timeout=TIMEOUT_S)[0].offset)
+        deadline = time.monotonic() + TIMEOUT_S
+        while True:
+            try:
+                saved = self.consumer.committed([TopicPartition(self.run, 0)], timeout=TIMEOUT_S)[0]
+                return max(0, saved.offset)  # negative when nothing was saved yet
+            except KafkaException as problem:
+                if problem.args[0].code() not in NOT_READY or time.monotonic() > deadline:
+                    raise
+                time.sleep(0.2)
 
     def work(self) -> None:
         while self.position < self.count:
