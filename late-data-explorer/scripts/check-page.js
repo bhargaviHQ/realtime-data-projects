@@ -1,32 +1,18 @@
 // Open the built site in a real browser and check it against the engine.
-//   npm install --no-save playwright && node scripts/check-page.js [--shots folder]
+//   (cd .. && npm install --no-save playwright) && node scripts/check-page.js [--shots folder]
 // BROWSER_CHANNEL=chrome uses the installed Chrome instead of Playwright's own browser.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import { extname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { chromium } from "playwright";
+import { serveSite } from "../../scripts/serve_site.js";
 import { addFutureEvent } from "../src/future.js";
 import { fromCsv } from "../src/recording.js";
 import { holdBack } from "../src/sources.js";
 import { replay } from "../src/replay.js";
 
-const site = fileURLToPath(new URL("../../_site", import.meta.url));
 const shots = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".csv": "text/csv" };
-const server = createServer((request, response) => {
-  let path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname));
-  if (path.endsWith("/")) path += "index.html";
-  try {
-    const body = readFileSync(join(site, path));
-    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" }).end(body);
-  } catch {
-    response.writeHead(404).end();
-  }
-}).listen(0, "127.0.0.1");
-await new Promise((ready) => server.once("listening", ready));
-const base = `http://127.0.0.1:${server.address().port}`;
+const { base, close } = await serveSite();
 
 const events = fromCsv(readFileSync(new URL("../data/sample.csv", import.meta.url), "utf8"));
 const expected = (window, wait, correct = 0) => {
@@ -123,5 +109,5 @@ try {
   console.log("live: ok");
 } finally {
   await browser.close();
-  server.close();
+  close();
 }
