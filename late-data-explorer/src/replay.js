@@ -4,10 +4,13 @@
 // come from Wikimedia's clocks, so the clock of the recording computer does not matter; the network
 // time to the reader is left out.
 
+import { SourceWatermarks, sourceOf } from "./sources.js";
 import { percentile } from "./stats.js";
 import { TumblingWindows } from "./windows.js";
 
-export function replay(events, { sizeMs, delayMs, allowedMs = 0 }) {
+/** perSource keeps one watermark per source (see sources.js) instead of one for the whole stream. */
+export function replay(events, { sizeMs, delayMs, allowedMs = 0, perSource = false, idleMs = Infinity }) {
+  const sources = perSource ? new SourceWatermarks({ delayMs, idleMs }) : null;
   const windows = new TumblingWindows({ sizeMs, delayMs, allowedMs });
   const dropped = new Map(); // window start -> late events
   const corrections = new Map(); // window start -> late events that were still counted
@@ -15,12 +18,18 @@ export function replay(events, { sizeMs, delayMs, allowedMs = 0 }) {
   const isLate = []; // one entry per event, in arrival order
   const isCorrection = []; // the same
   for (const event of events) {
-    const result = windows.add(event.eventMs);
+    const close = (window) => closed.push({ ...window, waitMs: event.publishedMs - window.endMs });
+    if (sources) {
+      sources.tick(event.publishedMs); // a source may have gone quiet since the last event
+      windows.advance(sources.watermarkMs).forEach(close);
+      sources.see(sourceOf(event), event.eventMs, event.publishedMs);
+    }
+    const result = windows.add(event.eventMs, sources?.watermarkMs);
     isLate.push(result.late);
     isCorrection.push(result.corrected !== null);
     if (result.corrected) corrections.set(result.startMs, (corrections.get(result.startMs) ?? 0) + 1);
     if (result.late) dropped.set(result.startMs, (dropped.get(result.startMs) ?? 0) + 1);
-    for (const window of result.closed) closed.push({ ...window, waitMs: event.publishedMs - window.endMs });
+    result.closed.forEach(close);
   }
   // Windows that never gave a result because all their events were late. Windows from before the
   // first event are left out: they were over before the recording began.
@@ -49,5 +58,6 @@ export function replay(events, { sizeMs, delayMs, allowedMs = 0 }) {
     lost,
     stillOpen: windows.open.size,
     medianWaitMs: percentile(closed.map((w) => w.waitMs), 50),
+    longestWaitMs: percentile(closed.map((w) => w.waitMs), 100),
   };
 }

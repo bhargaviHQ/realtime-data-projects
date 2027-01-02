@@ -1,9 +1,9 @@
 import { replay } from "./replay.js";
 
-/** Replay the same events once per delay, to compare what each delay costs. */
-export function sweep(events, { sizeMs, delaysMs, allowedMs = 0 }) {
+/** Replay the same events once per delay, to compare what each delay costs. Takes the options of replay. */
+export function sweep(events, { delaysMs, ...options }) {
   return delaysMs.map((delayMs) => {
-    const r = replay(events, { sizeMs, delayMs, allowedMs });
+    const r = replay(events, { ...options, delayMs });
     const windows = r.closed.length + r.lost.length;
     return {
       delayMs,
