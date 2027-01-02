@@ -2,7 +2,7 @@
 
 Written by `npm run compare-flink`; do not edit by hand. Flink 1.20.6, on the sample recording.
 
-With the watermark moved after every event, 1300 of 1300 windows have the same counted events, dropped events and number of results here and in Flink, over 39 settings.
+With the watermark moved after every event, 1548 of 1548 windows have the same counted events, dropped events and number of results here and in Flink, over 47 settings.
 
 The last column is Flink with the watermark moved every 200 ms, its default. The timer follows the publishing times in the recording, so that the result is the same on every run.
 
@@ -61,3 +61,18 @@ The sample with one more event in the middle, whose time is an hour ahead. 13109
 | 0 | 7050 | 7050 |
 | 5 | 6592 | 6592 |
 | 60 | 6554 | 6554 |
+
+## With a source that goes quiet
+
+Wikidata's events are held back for a minute in the middle of the sample. Flink combines the sources' watermarks with its own WatermarkOutputMultiplexer. 10-second windows, 5 seconds of waiting.
+
+| Watermark | Quiet source left out after (s) | Corrected for (s) | Dropped here | Dropped by Flink | Results here | Results from Flink |
+|---|---|---|---|---|---|---|
+| one for the whole stream | never | 0 | 637 | 637 | 31 | 31 |
+| one per source | never | 0 | 35 | 35 | 31 | 31 |
+| one per source | 5 | 0 | 616 | 616 | 31 | 31 |
+| one per source | 5 | 60 | 0 | 0 | 647 | 647 |
+| one per source | 10 | 0 | 616 | 616 | 31 | 31 |
+| one per source | 10 | 60 | 0 | 0 | 647 | 647 |
+| one per source | 30 | 0 | 611 | 611 | 31 | 31 |
+| one per source | 30 | 60 | 0 | 0 | 642 | 642 |

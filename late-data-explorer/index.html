@@ -33,13 +33,22 @@
       <label><input type="checkbox" id="future"> Add one event from an hour ahead</label>
       <label><input type="checkbox" id="guard"> Set aside events over 10 s ahead</label>
     </fieldset>
+    <fieldset>
+      <legend>Quiet source</legend>
+      <label><input type="checkbox" id="held"> Hold Wikidata back for a minute</label>
+      <label>Watermark <select id="sources">
+        <option value="0">one for the whole stream</option>
+        <option value="1">one per source</option>
+        <option value="2">one per source, skip after 10 s of quiet</option>
+      </select></label>
+    </fieldset>
   </form>
   <p id="status" role="status">Loading the sample.</p>
 
   <dl id="tiles">
     <div><dt>Events dropped</dt><dd id="dropped">-</dd><dd class="note" id="dropped-note"></dd></div>
     <div><dt>Windows with a wrong count</dt><dd id="wrong">-</dd><dd class="note" id="wrong-note"></dd></div>
-    <div><dt>Typical time to a result</dt><dd id="waited">-</dd><dd class="note">after the window ends</dd></div>
+    <div><dt>Typical time to a result</dt><dd id="waited">-</dd><dd class="note" id="waited-note">after the window ends</dd></div>
     <div><dt>Corrections sent</dt><dd id="corrections">-</dd><dd class="note" id="corrections-note"></dd></div>
   </dl>
 
@@ -79,6 +88,13 @@
     <h2>One wrong clock is enough</h2>
     <p>The watermark follows the newest event time. If one device has its clock an hour ahead, its event moves the watermark an hour, every open window closes, and the normal events that follow count as late. Waiting longer hardly helps. Add such an event above to see it, then set it aside.</p>
     <p class="note">The event is added to the recorded sample only. In a real pipeline, keep the events you set aside, so that someone can look at them.</p>
+  </section>
+
+  <section>
+    <h2>When one source goes quiet</h2>
+    <p>Hold Wikidata back above: its changes stop for a minute and then arrive together, as from a device that was offline. With one watermark for the whole stream, the other wikis move time on, and Wikidata's changes come too late. With one per source, nothing closes until Wikidata is back, so results are up to a minute old.</p>
+    <p>Skipping a source after 10 seconds of quiet gives results again, but its changes are late when it returns. Add 60 seconds of corrections, and they are counted after all.</p>
+    <p class="note">The sources here are Commons, Wikidata, English Wikipedia and all other wikis. Changes are held back in the recorded sample only.</p>
   </section>
 
   <footer>

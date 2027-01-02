@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.apache.flink.api.common.eventtime.BoundedOutOfOrdernessWatermarks;
 import org.apache.flink.api.common.eventtime.WatermarkGenerator;
+import org.apache.flink.api.common.eventtime.WatermarkGeneratorSupplier;
 import org.apache.flink.api.common.eventtime.WatermarkOutput;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.common.typeinfo.Types;
@@ -43,6 +44,7 @@ public class FlinkWindows {
   private static final int[] ALLOWED_S = {5, 10, 30, 60};
   private static final long FUTURE_MS = 3_600_000; // one event an hour ahead, as in src/future.js
   private static final int[] FUTURE_DELAYS_S = {0, 5, 60};
+  private static final int[] IDLE_S = {5, 10, 30};
   private static final OutputTag<Tuple2<Long, Boolean>> LATE =
       new OutputTag<>("late", Types.TUPLE(Types.LONG, Types.BOOLEAN)) {};
 
@@ -57,14 +59,14 @@ public class FlinkWindows {
         List<Tuple2<Long, Boolean>> events = read(lines.subList(1, lines.size()), mode.equals("event"));
         for (int size : SIZES_S) {
           for (int delay : DELAYS_S) {
-            runs.add(pool.submit(() -> rows(mode, events, size, delay, 0)));
+            runs.add(pool.submit(() -> rows(mode, events, size, delay, 0, moveWhenTold(delay))));
           }
         }
       }
       List<Tuple2<Long, Boolean>> events = read(lines.subList(1, lines.size()), true);
       for (int delay : CORRECTED_DELAYS_S) {
         for (int allowed : ALLOWED_S) {
-          runs.add(pool.submit(() -> rows("event", events, 10, delay, allowed)));
+          runs.add(pool.submit(() -> rows("event", events, 10, delay, allowed, moveWhenTold(delay))));
         }
       }
       List<Tuple2<Long, Boolean>> future = new ArrayList<>(events);
@@ -72,7 +74,16 @@ public class FlinkWindows {
       long published = published(lines.get(1 + middle));
       future.add(middle, Tuple2.of(published / 1000 * 1000 + FUTURE_MS, true));
       for (int delay : FUTURE_DELAYS_S) {
-        runs.add(pool.submit(() -> rows("future", future, 10, delay, 0)));
+        runs.add(pool.submit(() -> rows("future", future, 10, delay, 0, moveWhenTold(delay))));
+      }
+      HeldBack held = new HeldBack(lines.subList(1, lines.size()));
+      runs.add(pool.submit(() -> rows("held", held.events, 10, 5, 0, moveWhenTold(5))));
+      runs.add(pool.submit(() -> rows("held-sources", held.events, 10, 5, 0, held.perSource(5, null))));
+      for (int idle : IDLE_S) {
+        for (int allowed : new int[] {0, 60}) {
+          runs.add(pool.submit(() ->
+              rows("held-sources-" + idle, held.events, 10, 5, allowed, held.perSource(5, idle * 1000L))));
+        }
       }
       for (Future<List<String>> run : runs) out.addAll(run.get());
     } finally {
@@ -98,22 +109,28 @@ public class FlinkWindows {
     return Long.parseLong(line.split(",")[1]);
   }
 
+  private static WatermarkGeneratorSupplier<Tuple2<Long, Boolean>> moveWhenTold(int delayS) {
+    return context -> new MoveWhenTold(delayS);
+  }
+
   private static List<String> rows(
-      String mode, List<Tuple2<Long, Boolean>> events, int size, int delay, int allowed) throws Exception {
+      String mode, List<Tuple2<Long, Boolean>> events, int size, int delay, int allowed,
+      WatermarkGeneratorSupplier<Tuple2<Long, Boolean>> watermarks) throws Exception {
     List<String> rows = new ArrayList<>();
-    run(events, size, delay, allowed).forEach((start, n) -> rows.add(String.join(",",
+    run(events, size, allowed, watermarks).forEach((start, n) -> rows.add(String.join(",",
         mode, "" + size, "" + delay, "" + allowed, "" + start, "" + n[0], "" + n[1], "" + n[2])));
     return rows;
   }
 
   /** Window start to {counted in the end, dropped, results given}. */
   private static TreeMap<Long, long[]> run(
-      List<Tuple2<Long, Boolean>> events, int sizeS, int delayS, int allowedS) throws Exception {
+      List<Tuple2<Long, Boolean>> events, int sizeS, int allowedS,
+      WatermarkGeneratorSupplier<Tuple2<Long, Boolean>> watermarks) throws Exception {
     StreamExecutionEnvironment env = StreamExecutionEnvironment.createLocalEnvironment(1);
     SingleOutputStreamOperator<Tuple3<Long, Long, Boolean>> counts =
         env.fromData(events, Types.TUPLE(Types.LONG, Types.BOOLEAN))
             .assignTimestampsAndWatermarks(
-                WatermarkStrategy.<Tuple2<Long, Boolean>>forGenerator(c -> new MoveWhenTold(delayS))
+                WatermarkStrategy.forGenerator(watermarks)
                     .withTimestampAssigner((event, before) -> event.f0))
             .windowAll(TumblingEventTimeWindows.of(Duration.ofSeconds(sizeS)))
             .allowedLateness(Duration.ofSeconds(allowedS))

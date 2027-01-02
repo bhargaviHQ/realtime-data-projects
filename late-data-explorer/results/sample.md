@@ -55,3 +55,16 @@ One more event is added in the middle of the sample, with a time ahead of its pu
 | 1 hour ahead, with events over 10 seconds ahead set aside | 65 (0.50%) | 0 of 30 |
 
 No event in the sample itself has a time after it was published.
+
+## One source goes quiet
+
+The stream is split into four sources: Commons, Wikidata, English Wikipedia and all others. From the middle of the sample, Wikidata's events are held back for one minute and then arrive together. The wait is 5 seconds.
+
+| Watermark | Events dropped | Windows wrong | Median time to a result (s) | Longest (s) |
+|---|---|---|---|---|
+| one for the whole stream | 637 (4.86%) | 24 of 30 | 5.4 | 5.7 |
+| one per source | 35 (0.27%) | 18 of 29 | 6.6 | 57.0 |
+| one per source, left out after 30 s of quiet | 611 (4.66%) | 23 of 29 | 6.3 | 26.9 |
+| one per source, left out after 10 s of quiet | 616 (4.70%) | 23 of 29 | 6.3 | 9.4 |
+| one per source, left out after 5 s of quiet | 616 (4.70%) | 23 of 29 | 6.3 | 9.4 |
+| one per source, left out after 10 s of quiet, results corrected for 60 s | 0 (0.00%) | 0 of 29 | 6.3 | 9.4 |

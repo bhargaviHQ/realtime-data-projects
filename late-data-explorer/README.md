@@ -31,9 +31,22 @@ The watermark follows the newest event time, so an event from a device whose clo
 - Waiting 60 seconds hardly helps. Flink drops the same events, 6,554 even with that wait.
 - Setting aside events more than 10 seconds ahead of their publishing time gives the normal results back. An event less than 10 seconds ahead still gets through, and does a little damage.
 
+## When one source goes quiet
+
+Flink can keep one watermark per source and use the lowest, so that a slow source is not cut off. The sample is split into four sources, and Wikidata's events are held back for a minute, as from a device that was offline. With a wait of 5 seconds:
+
+| Watermark | Events dropped | Longest time to a result |
+|---|---|---|
+| One for the whole stream | 637 | 5.7 s |
+| One per source | 35 | 57.0 s |
+| One per source, skipped after 10 s of quiet | 616 | 9.4 s |
+| The same, with results corrected for 60 s | 0 | 9.4 s |
+
+No watermark alone is both fast and complete here. Skipping the quiet source and correcting the results later is, at the price of 616 extra results.
+
 ## Checked against Flink
 
-The same recording runs through Flink 1.20.6, using its own watermarks and windows. All 1,300 windows, over 39 settings, have the same counted events, dropped events and number of results. Twelve of the settings use corrections, which Flink calls allowed lateness, and three include an event from the future.
+The same recording runs through Flink 1.20.6, using its own watermarks and windows. All 1,548 windows, over 47 settings, have the same counted events, dropped events and number of results. Twelve of the settings try corrections, which Flink calls allowed lateness, three include an event from the future, and eight a source that goes quiet.
 
 That is with the watermark moved after every event. By default Flink moves it every 200 ms, which gives late events a little more time: with 10-second windows and no waiting it drops 893 events instead of 972. With a wait of 5 seconds the difference is one event. The table is in [results/flink.md](results/flink.md).
 

@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { addFutureEvent, setAsideFuture } from "../src/future.js";
 import { fromCsv } from "../src/recording.js";
 import { replay } from "../src/replay.js";
+import { holdBack } from "../src/sources.js";
 import { lateness, percentile } from "../src/stats.js";
 import { sweep } from "../src/sweep.js";
 
@@ -81,6 +82,24 @@ lines.push(
   furthestAhead <= 0
     ? "No event in the sample itself has a time after it was published."
     : `The furthest ahead any event in the sample itself is: ${seconds(furthestAhead)} s.`,
+  "",
+);
+const HELD = holdBack(events, 1, 60_000);
+const quietRow = (label, options) => {
+  const r = replay(HELD, { sizeMs: SIZE_MS, delayMs: 5000, ...options });
+  return `| ${label} | ${r.droppedEvents} (${percent(r.droppedShare)}) | ${r.wrongWindows + r.lost.length} of ${r.closed.length + r.lost.length} | ${seconds(r.medianWaitMs)} | ${seconds(r.longestWaitMs)} |`;
+};
+lines.push(
+  "## One source goes quiet",
+  "",
+  "The stream is split into four sources: Commons, Wikidata, English Wikipedia and all others. From the middle of the sample, Wikidata's events are held back for one minute and then arrive together. The wait is 5 seconds.",
+  "",
+  "| Watermark | Events dropped | Windows wrong | Median time to a result (s) | Longest (s) |",
+  "|---|---|---|---|---|",
+  quietRow("one for the whole stream", {}),
+  quietRow("one per source", { perSource: true }),
+  ...[30, 10, 5].map((s) => quietRow(`one per source, left out after ${s} s of quiet`, { perSource: true, idleMs: s * 1000 })),
+  quietRow("one per source, left out after 10 s of quiet, results corrected for 60 s", { perSource: true, idleMs: 10_000, allowedMs: 60_000 }),
   "",
 );
 const text = lines.join("\n");

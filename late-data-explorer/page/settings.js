@@ -6,6 +6,8 @@ const LIMITS = {
   correct: { min: 0, max: 60, step: 5, start: 0 },
   future: { min: 0, max: 1, step: 1, start: 0 }, // 1 adds an event from the future
   guard: { min: 0, max: 1, step: 1, start: 0 }, // 1 sets such events aside
+  held: { min: 0, max: 1, step: 1, start: 0 }, // 1 holds Wikidata back for a minute
+  sources: { min: 0, max: 2, step: 1, start: 0 }, // one watermark, one per source, or that without quiet ones
 };
 
 function read(params, name) {
@@ -23,6 +25,8 @@ export function fromAddress(search) {
     correct: read(params, "correct"),
     future: read(params, "future"),
     guard: read(params, "guard"),
+    held: read(params, "held"),
+    sources: read(params, "sources"),
     source: params.get("source") === "live" ? "live" : "sample",
   };
 }
