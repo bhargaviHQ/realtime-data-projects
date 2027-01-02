@@ -1,13 +1,13 @@
 name: Record the stream
 
-# Records the Wikipedia stream for five minutes every four hours, to see whether the results of the
-# sample hold at other hours. Even and odd days use different hours, so the week covers twelve of
-# them. Recordings are kept as artifacts for 90 days; nothing is committed.
+# Records the Wikipedia stream for five minutes every few hours, to see whether the results of the
+# sample hold at other hours. GitHub often starts scheduled runs late or not at all, so this asks for
+# two an hour, and a run records only if the last recording is at least three hours old. Recordings
+# are kept as artifacts for 90 days; nothing is committed.
 
 on:
   schedule:
-    - cron: "17 0/4 1-31/2 * *"
-    - cron: "17 2/4 2-30/2 * *"
+    - cron: "13,43 * * * *"
   workflow_dispatch:
     inputs:
       seconds:
@@ -16,9 +16,14 @@ on:
 
 permissions:
   contents: read
+  actions: read # to see how old the last recording is
+
+concurrency:
+  group: record-${{ github.event_name }}
 
 env:
   LAST_DAY: "2027-01-08" # UTC; scheduled runs after this day record nothing
+  MIN_AGE_S: 10800
 
 jobs:
   record:
@@ -27,20 +32,33 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        shell: bash # with pipefail, so that a recording cut short fails the run
+        shell: bash # with pipefail, so that a failed recording fails the run
         working-directory: late-data-explorer
     steps:
       - name: Decide whether to record
         id: plan
         env:
           SECONDS_ASKED: ${{ inputs.seconds }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == schedule && "$(date -u +%F)" > "$LAST_DAY" ]]; then
-            echo "The recordings ended on $LAST_DAY. This workflow can be removed." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "seconds=${SECONDS_ASKED:-300}" >> "$GITHUB_OUTPUT"
-            echo "name=recording-$(date -u +%Y%m%dT%H%MZ)" >> "$GITHUB_OUTPUT"
+          now=$(date -u +%Y%m%dT%H%MZ)
+          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            echo "seconds=${SECONDS_ASKED:-60}" >> "$GITHUB_OUTPUT"
+            echo "name=test-$now" >> "$GITHUB_OUTPUT"
+            exit
           fi
+          if [[ "$(date -u +%F)" > "$LAST_DAY" ]]; then
+            echo "The recordings ended on $LAST_DAY. This workflow can be removed." >> "$GITHUB_STEP_SUMMARY"
+            exit
+          fi
+          age=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq \
+            'now - ([.artifacts[] | select(.name | startswith("recording-")) | .created_at | fromdate] | max // 0) | floor')
+          if (( age < MIN_AGE_S )); then
+            echo "The last recording is $((age / 60)) minutes old, so this run records nothing." >> "$GITHUB_STEP_SUMMARY"
+            exit
+          fi
+          echo "seconds=300" >> "$GITHUB_OUTPUT"
+          echo "name=recording-$now" >> "$GITHUB_OUTPUT"
         working-directory: .
       - uses: actions/checkout@v4
         if: steps.plan.outputs.seconds

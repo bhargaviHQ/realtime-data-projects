@@ -4,8 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { parseEvent } from "../src/event.js";
+import { listen } from "../src/listen.js";
 import { toCsv } from "../src/recording.js";
-import { SseParser } from "../src/sse.js";
 
 const URL = "https://stream.wikimedia.org/v2/stream/recentchange";
 // Wikimedia asks automated clients to say what they are.
@@ -16,30 +16,20 @@ const { values } = parseArgs({
 const seconds = Number(values.seconds);
 if (!(seconds > 0)) throw new Error("--seconds must be a positive number");
 
-const stop = AbortSignal.timeout(seconds * 1000);
 const events = [];
 let skipped = 0;
-let endedEarly = true;
-try {
-  const response = await fetch(URL, { headers: { accept: "text/event-stream", "user-agent": USER_AGENT }, signal: stop });
-  if (!response.ok) throw new Error(`the stream answered ${response.status}`);
-  const parser = new SseParser();
-  for await (const text of response.body.pipeThrough(new TextDecoderStream())) {
-    for (const data of parser.push(text)) {
-      const event = parseEvent(JSON.parse(data));
-      if (event) events.push(event);
-      else skipped++;
-    }
-  }
-} catch (error) {
-  if (!stop.aborted) throw error;
-  endedEarly = false;
-}
+const { reconnects, problem } = await listen(URL, {
+  ms: seconds * 1000,
+  headers: { "user-agent": USER_AGENT },
+  onMessage: (message) => {
+    const event = parseEvent(message);
+    if (event) events.push(event);
+    else skipped++;
+  },
+});
 
 mkdirSync(dirname(values.out), { recursive: true });
 writeFileSync(values.out, toCsv(events));
 console.log(`${events.length} events written to ${values.out}, ${skipped} skipped`);
-if (endedEarly) {
-  console.error("the server closed the stream before the time was up, so the recording is short");
-  process.exitCode = 1;
-}
+if (reconnects) console.log(`connected again ${reconnects} times, last because: ${problem}`);
+if (!events.length) process.exitCode = 1;

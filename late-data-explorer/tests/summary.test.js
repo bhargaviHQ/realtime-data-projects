@@ -9,6 +9,7 @@ test("describes a recording with a late event", () => {
   const s = summarise(make([[1, 1000], [12, 1500], [8, 2000], [30, 3000]]), options);
   assert.equal(s.events, 4);
   assert.equal(s.perSecond, 2);
+  assert.equal(s.largestGapMs, 1000);
   assert.equal(s.late99Ms, 4);
   assert.equal(s.longestWrongMs, 2);
 });
