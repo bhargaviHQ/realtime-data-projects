@@ -17,3 +17,11 @@ test("joins several data lines and holds back an unfinished event", () => {
   assert.deepEqual(parser.push("data: one\ndata: two\n\ndata: thr"), ["one\ntwo"]);
   assert.deepEqual(parser.push("ee\n\n"), ["three"]);
 });
+
+test("remembers the id of the last complete event only", () => {
+  const parser = new SseParser();
+  parser.push("id: 1\ndata: a\n\nid: 2\ndata: b\n");
+  assert.equal(parser.lastId, "1");
+  parser.push("\n");
+  assert.equal(parser.lastId, "2");
+});
