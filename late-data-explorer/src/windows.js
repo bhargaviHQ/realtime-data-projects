@@ -24,9 +24,10 @@ export class TumblingWindows {
 
   /**
    * Add an event. Returns whether it was too late to count, the new result of the window it
-   * corrected (or null), and the windows it closed, oldest first.
+   * corrected (or null), and the windows it closed, oldest first. The watermark then follows this
+   * event, unless another one is given.
    */
-  add(eventMs) {
+  add(eventMs, watermarkMs = eventMs - this.delayMs) {
     const startMs = Math.floor(eventMs / this.sizeMs) * this.sizeMs;
     const endMs = startMs + this.sizeMs;
     const late = endMs + this.allowedMs <= this.watermarkMs;
@@ -37,9 +38,12 @@ export class TumblingWindows {
       windows.set(startMs, count);
       if (windows === this.kept) corrected = { startMs, endMs, count };
     }
+    return { startMs, late, corrected, closed: this.advance(watermarkMs) };
+  }
 
-    const watermarkMs = eventMs - this.delayMs;
-    if (watermarkMs <= this.watermarkMs) return { startMs, late, corrected, closed: [] }; // nothing can close
+  /** Move the watermark, never back, and return the windows this closes, oldest first. */
+  advance(watermarkMs) {
+    if (watermarkMs <= this.watermarkMs) return [];
     this.watermarkMs = watermarkMs;
     const closed = [...this.open]
       .filter(([start]) => start + this.sizeMs <= this.watermarkMs)
@@ -52,6 +56,6 @@ export class TumblingWindows {
     for (const start of this.kept.keys()) {
       if (start + this.sizeMs + this.allowedMs <= this.watermarkMs) this.kept.delete(start);
     }
-    return { startMs, late, corrected, closed };
+    return closed;
   }
 }
