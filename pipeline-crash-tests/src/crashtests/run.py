@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import psycopg
-from confluent_kafka import Producer
+from confluent_kafka import KafkaError, KafkaException, Producer
 from confluent_kafka.admin import AdminClient, NewTopic
 
 from crashtests.check import check
@@ -34,6 +34,23 @@ def send(run: str) -> None:
         raise TimeoutError("not all payments were sent")
 
 
+def clean_up(run: str) -> None:
+    """Remove the run's topic, saved position and rows. Each may be missing if the run failed early."""
+    admin = AdminClient({"bootstrap.servers": KAFKA})
+    for name, request, missing in (
+        ("topic", admin.delete_topics([run])[run], KafkaError.UNKNOWN_TOPIC_OR_PART),
+        ("position", admin.delete_consumer_groups([run])[run], KafkaError.GROUP_ID_NOT_FOUND),
+    ):
+        try:
+            request.result(20)
+        except KafkaException as problem:
+            if problem.args[0].code() != missing:
+                raise RuntimeError(f"could not remove the {name} of {run}") from problem
+    with psycopg.connect(POSTGRES) as db:
+        for table in ("payments", "payments_by_key", "positions"):
+            db.execute(f"delete from {table} where run = %s", [run])
+
+
 def start(run: str, design: str, crash: tuple = ()) -> tuple[int, list[dict]]:
     command = [sys.executable, "-m", "crashtests.worker", run, design, str(COUNT), str(BATCH), *map(str, crash)]
     done = subprocess.run(command, capture_output=True, text=True, timeout=90)
@@ -45,6 +62,13 @@ def start(run: str, design: str, crash: tuple = ()) -> tuple[int, list[dict]]:
 def crash_test(design: str, step: str | None) -> dict:
     """step is the last one finished before the crash; None runs without a crash."""
     run = f"run-{uuid.uuid4().hex}"
+    try:
+        return crash_and_check(run, design, step)
+    finally:
+        clean_up(run)
+
+
+def crash_and_check(run: str, design: str, step: str | None) -> dict:
     send(run)
     first, before = start(run, design, (CRASH_BATCH, step) if step else ())
     if first != (-signal.SIGKILL if step else 0):
