@@ -1,0 +1,57 @@
+name: pipeline-crash-tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pipeline-crash-tests/**"
+      - ".github/workflows/pipeline-crash-tests.yml"
+  pull_request:
+    paths:
+      - "pipeline-crash-tests/**"
+      - ".github/workflows/pipeline-crash-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: pipeline-crash-tests
+
+jobs:
+  crashes:
+    name: Crash every design again
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      kafka:
+        image: apache/kafka:4.4.0
+        ports: ["9092:9092"]
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      CRASHTESTS_KAFKA: localhost:9092
+      CRASHTESTS_POSTGRES: postgresql://postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline-crash-tests/uv.lock
+      - name: Check the saved results
+        run: |
+          uv run --locked pytest -q
+          uv run --locked python -m crashtests.report --check
+      - name: Run every crash
+        run: uv run --locked python -m crashtests.run
+      - name: The results are the same as the saved ones
+        run: git diff --exit-code results/crashes.json
