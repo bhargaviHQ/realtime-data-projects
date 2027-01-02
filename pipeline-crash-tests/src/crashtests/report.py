@@ -1,0 +1,56 @@
+"""Write results/crashes.md from results/crashes.json.
+
+python -m crashtests.report [--check]
+"""
+
+import json
+import sys
+
+from crashtests.designs import DESIGNS
+from crashtests.run import BATCH, COUNT, CRASH_BATCH, OUT
+
+
+def what_happened(result: dict) -> str:
+    parts = [f"{len(result[key])} {key}" for key in ("lost", "repeated") if result[key]]
+    if result["rewritten"]:
+        parts.append(f"correct ({result['rewritten']} written twice in place)")
+    return ", ".join(parts) or "correct"
+
+
+def report(results: list[dict]) -> str:
+    lines = [
+        "# What each crash does",
+        "",
+        "Written by `python -m crashtests.report`; do not edit by hand.",
+        "",
+        f"{COUNT} payments in batches of {BATCH}. The worker is killed in batch {CRASH_BATCH + 1}, right after the step in the first column, and started again.",
+    ]
+    for name, design in DESIGNS.items():
+        mine = [r for r in results if r["design"] == name]
+        crashes = [r for r in mine if r["crash_after"]]
+        wrong = sum(bool(r["lost"] or r["repeated"]) for r in crashes)
+        lines += [
+            "",
+            f"## {design.title}",
+            "",
+            f"Wrong after {wrong} of {len(crashes)} crashes.",
+            "",
+            "| Crash after | Payments in the table |",
+            "|---|---|",
+            *(f"| {r['crash_after'] or 'no crash'} | {what_happened(r)} |" for r in mine),
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    text = report(json.loads(OUT.read_text()))
+    path = OUT.with_suffix(".md")
+    if "--check" in sys.argv:
+        if path.read_text() != text:
+            sys.exit(f"{path.name} is out of date: run python -m crashtests.report")
+    else:
+        path.write_text(text)
+
+
+if __name__ == "__main__":
+    main()
