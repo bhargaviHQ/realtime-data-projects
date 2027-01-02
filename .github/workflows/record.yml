@@ -60,9 +60,9 @@ jobs:
           echo "seconds=300" >> "$GITHUB_OUTPUT"
           echo "name=recording-$now" >> "$GITHUB_OUTPUT"
         working-directory: .
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.plan.outputs.seconds
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.plan.outputs.seconds
         with:
           node-version: "22"
@@ -72,7 +72,7 @@ jobs:
           SECONDS_TO_RECORD: ${{ steps.plan.outputs.seconds }}
           NAME: ${{ steps.plan.outputs.name }}
         run: node scripts/record.js --seconds "$SECONDS_TO_RECORD" --out "recordings/$NAME.csv" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.plan.outputs.seconds }}
         with:
           name: ${{ steps.plan.outputs.name }}
