@@ -1,0 +1,65 @@
+{
+ "count": 50,
+ "batch": 10,
+ "designs": {
+  "timer-slow": {
+   "title": "Kafka's timer saves the position, slow batch",
+   "steps": [
+    "read the batch",
+    "timer saves the position",
+    "write half of the rows",
+    "commit the rows"
+   ],
+   "upsert": false
+  },
+  "timer-quick": {
+   "title": "Kafka's timer saves the position, quick batch",
+   "steps": [
+    "read the batch",
+    "write half of the rows",
+    "commit the rows",
+    "timer saves the position"
+   ],
+   "upsert": false
+  },
+  "position-first": {
+   "title": "Save the position, then write",
+   "steps": [
+    "read the batch",
+    "save the position",
+    "write half of the rows",
+    "commit the rows"
+   ],
+   "upsert": false
+  },
+  "rows-first": {
+   "title": "Write, then save the position",
+   "steps": [
+    "read the batch",
+    "write half of the rows",
+    "commit the rows",
+    "save the position"
+   ],
+   "upsert": false
+  },
+  "upsert": {
+   "title": "Write by key, then save the position",
+   "steps": [
+    "read the batch",
+    "write half of the rows",
+    "commit the rows",
+    "save the position"
+   ],
+   "upsert": true
+  },
+  "one-transaction": {
+   "title": "Rows and position in one transaction",
+   "steps": [
+    "read the batch",
+    "write half of the rows",
+    "commit the rows and the position"
+   ],
+   "upsert": false
+  }
+ }
+}
