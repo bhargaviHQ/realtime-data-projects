@@ -42,8 +42,8 @@ jobs:
       CRASHTESTS_KAFKA: localhost:9092
       CRASHTESTS_POSTGRES: postgresql://postgres@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2 # has no tag for v10 alone
         with:
           enable-cache: true
           cache-dependency-glob: pipeline-crash-tests/uv.lock
