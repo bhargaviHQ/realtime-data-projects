@@ -34,7 +34,7 @@ Wikimedia publishes every change to its wikis as server-sent events, with no acc
 
 ## Stage 4: findings
 
-- [x] Record 5 minutes every 4 hours for a week, on a schedule, and a script that compares the recordings
+- [x] Record 5 minutes every few hours for a week, on a schedule, and a script that compares the recordings
 - [ ] Does the best wait change during the day or at the weekend?
 - [ ] Which kinds of change are late, and why
 - [ ] Publish the recordings as a dataset, and write up the findings

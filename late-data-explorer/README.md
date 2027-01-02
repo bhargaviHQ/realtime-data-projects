@@ -51,7 +51,7 @@ python3 -m http.server                                            # the page, at
 
 ## Recordings at other hours
 
-The [record workflow](../.github/workflows/record.yml) records 5 minutes every 4 hours until 8 January 2027, to see whether the first results hold at other times. The recordings are kept with each run for 90 days. To compare them:
+The [record workflow](../.github/workflows/record.yml) records 5 minutes every few hours until 8 January 2027, to see whether the first results hold at other times. If the connection drops, it goes on from the last event it has. The recordings are kept with each run for 90 days. To compare them:
 
 ```bash
 gh run download --pattern "recording-*" --dir recordings          # all recordings so far
