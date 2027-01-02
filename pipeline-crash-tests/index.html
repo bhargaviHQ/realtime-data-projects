@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline crash tests</title>
+<meta name="description" content="Kill a data pipeline after any step and see which payments are lost or repeated.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page/style.css">
+<script type="module" src="page/app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>What does a pipeline lose when it is killed?</h1>
+    <p>A worker reads 50 payments from Kafka, ten at a time, and writes them to Postgres. It also saves its position, so that it knows where to go on after a crash. Here are six ways to build it. Each was killed after every step, for real, and started again. Choose a crash to replay what happened.</p>
+  </header>
+
+  <section aria-labelledby="choose">
+    <h2 id="choose">Kill the worker right after this step</h2>
+    <p class="note">The steps are in the order each design takes them. The crash is in the third batch.</p>
+    <div id="designs"></div>
+  </section>
+
+  <section aria-labelledby="replay-title" id="replay">
+    <h2 id="replay-title">Replay</h2>
+    <p id="chosen"></p>
+    <div id="player">
+      <button type="button" id="play">Play</button>
+      <button type="button" id="back" aria-label="One step back">Back</button>
+      <button type="button" id="next" aria-label="One step on">Next</button>
+      <input type="range" id="at" min="0" value="0" aria-label="Step of the replay">
+    </div>
+    <p id="text" role="status"></p>
+    <div id="stores">
+      <div>
+        <h3>Kafka</h3>
+        <p class="legend"><span><i class="done"></i>Before the saved position</span><span><i class="hand"></i>In the worker's memory</span></p>
+        <div class="grid" id="kafka" role="img"></div>
+      </div>
+      <div>
+        <h3>Postgres table</h3>
+        <p class="legend"><span><i class="once"></i>There once</span><span><i class="twice"></i>There twice</span><span><i class="gone"></i>Lost</span></p>
+        <div class="grid" id="table" role="img"></div>
+      </div>
+    </div>
+    <p id="verdict"></p>
+  </section>
+
+  <footer>
+    <h2>How this was measured</h2>
+    <p>The worker is a real process that ends itself with <code>SIGKILL</code>, so nothing is closed or tidied up. A second worker then finishes the job, and the table is compared with what was sent. Only the worker is killed: Kafka and Postgres keep running. The payments are made up.</p>
+    <p>The timer results are for Kafka's Python client, which saves the position in the background. The Java client does it when it asks for more messages, so it behaves differently.</p>
+    <p><a href="https://github.com/bhargaviHQ/realtime-data-projects/tree/main/pipeline-crash-tests">Code and results</a></p>
+  </footer>
+</main>
+</body>
+</html>

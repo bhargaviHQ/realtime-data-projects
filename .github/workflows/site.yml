@@ -23,12 +23,14 @@ jobs:
         with:
           node-version: "22"
       - run: bash scripts/build_site.sh
-      - name: Check the page
-        working-directory: late-data-explorer
+      - name: Install a browser
         run: |
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps --only-shell chromium
-          node scripts/check-page.js
+      - name: Check the late data page
+        run: node late-data-explorer/scripts/check-page.js
+      - name: Check the crash page
+        run: node pipeline-crash-tests/scripts/check-page.js
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:

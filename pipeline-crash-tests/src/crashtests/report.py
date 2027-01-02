@@ -1,4 +1,4 @@
-"""Write results/crashes.md from results/crashes.json.
+"""Write results/crashes.md from results/crashes.json, and results/designs.json for the page.
 
 python -m crashtests.report [--check]
 """
@@ -44,12 +44,14 @@ def report(results: list[dict]) -> str:
 
 def main() -> None:
     text = report(json.loads(OUT.read_text()))
-    path = OUT.with_suffix(".md")
-    if "--check" in sys.argv:
-        if path.read_text() != text:
+    designs = {name: {"title": d.title, "steps": d.steps, "upsert": d.upsert} for name, d in DESIGNS.items()}
+    about = {"count": COUNT, "batch": BATCH, "designs": designs}
+    files = {OUT.with_suffix(".md"): text, OUT.with_name("designs.json"): json.dumps(about, indent=1) + "\n"}
+    for path, content in files.items():
+        if "--check" not in sys.argv:
+            path.write_text(content)
+        elif not path.exists() or path.read_text() != content:
             sys.exit(f"{path.name} is out of date: run python -m crashtests.report")
-    else:
-        path.write_text(text)
 
 
 if __name__ == "__main__":

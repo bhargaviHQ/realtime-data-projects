@@ -1,11 +1,11 @@
 # Real-time Data Projects
 
-Streaming data engineering projects. Each one asks a question about real-time pipelines, measures the answer on real data, and publishes something you can open without installing anything.
+Streaming data engineering projects. Each one asks a question about real-time pipelines, measures the answer on real data, and publishes something you can open without installing anything: [all pages](https://bhargavihq.github.io/realtime-data-projects/).
 
 | Project | Question | Status |
 |---|---|---|
 | [late-data-explorer](late-data-explorer/) | How long should a streaming count wait for late events? Measured on live Wikipedia edits. | [Live page](https://bhargavihq.github.io/realtime-data-projects/late-data-explorer/). On a 5-minute sample, waiting 5 seconds drops 0.5% of events but leaves 24 of 30 windows wrong |
-| [pipeline-crash-tests](pipeline-crash-tests/) | What does a pipeline lose or repeat when it is killed in the middle of its work? | First results: six designs killed after every step, and only two are correct after every crash. Page next |
+| [pipeline-crash-tests](pipeline-crash-tests/) | What does a pipeline lose or repeat when it is killed in the middle of its work? | [Live page](https://bhargavihq.github.io/realtime-data-projects/pipeline-crash-tests/). Six designs killed after every step: only two are correct after every crash |
 | transit-accuracy | How wrong are live bus and train arrival times, by route and hour? | Planned |
 | streaming-sql | Can small models write correct windowed queries, checked by replaying recorded streams? | Planned |
 

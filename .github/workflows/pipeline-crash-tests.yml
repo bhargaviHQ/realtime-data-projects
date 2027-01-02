@@ -51,6 +51,7 @@ jobs:
         run: |
           uv run --locked pytest -q
           uv run --locked python -m crashtests.report --check
+          npm test # the runner has Node
       - name: Run every crash
         run: uv run --locked python -m crashtests.run
       - name: The results are the same as the saved ones

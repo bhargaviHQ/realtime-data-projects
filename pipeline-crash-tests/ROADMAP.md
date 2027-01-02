@@ -12,9 +12,9 @@ Question: what does a pipeline lose or repeat when it is killed in the middle of
 
 ## Stage 2: the page
 
-- [ ] Choose a design and a moment to crash, and replay what happened step by step
-- [ ] Show the saved position, the table, and what was lost or repeated
-- [ ] Publish it next to the late data explorer
+- [x] Choose a design and a moment to crash, and replay what happened step by step
+- [x] Show the saved position, the table, and what was lost or repeated
+- [x] Publish it next to the late data explorer
 
 ## Stage 3: harder cases
 
