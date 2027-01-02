@@ -4,7 +4,7 @@ What does a pipeline lose or repeat when it is killed in the middle of its work?
 
 A small pipeline reads payments from Kafka in batches and writes them to Postgres. It is built in six ways that differ in when it saves its position. Each one is killed with `SIGKILL` after every single step, started again, and then the table is compared with what was sent, payment by payment.
 
-Status: the tests and first results are done. A page to replay each crash is next; see the [roadmap](ROADMAP.md).
+**[Replay the crashes](https://bhargavihq.github.io/realtime-data-projects/pipeline-crash-tests/)**: choose a design and a moment, and watch what is lost or repeated. What comes next is in the [roadmap](ROADMAP.md).
 
 ## Results
 
@@ -33,7 +33,7 @@ Needs [uv](https://docs.astral.sh/uv/), Postgres, Java 17 or newer, and an unpac
 scripts/services.sh start                # a private Kafka and Postgres, on their own ports
 uv run python -m crashtests.run          # all crashes, about half a minute
 uv run python -m crashtests.report
-uv run pytest
+uv run pytest && npm test
 scripts/services.sh stop
 ```
 
